@@ -1,6 +1,7 @@
 import { sqliteTable, text, integer } from 'drizzle-orm/sqlite-core';
 export const workspaceSettings = sqliteTable('workspace_settings', {
   id: integer('id').primaryKey(),
+  puzzleBeta: integer('puzzle_beta', { mode: 'boolean' }).notNull().default(false),
   glassMode: integer('glass_mode', { mode: 'boolean' }).notNull().default(false),
   regularK: integer('regular_k').notNull().default(40),
   firstGameK: integer('first_game_k').notNull().default(100),

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <g id="foot"><path d="M15 51q2-4 5-5h24q3 1 5 5l2 5H13z"/><path d="M17 51h30" fill="none"/></g>
+    <g id="p"><path d="M23 46q5-6 6-12c-7-2-9-8-6-13a10 10 0 0 1 18 0c3 5 1 11-6 13q1 6 6 12z"/><use href="#foot"/></g>
+    <g id="r"><path d="M19 10h6v6h4v-6h6v6h4v-6h6v13l-5 5 2 18H22l2-18-5-5z"/><path d="M21 24h22m-19 5h16" fill="none"/><use href="#foot"/></g>
+    <g id="n"><path d="M20 46q1-9 8-15l5-8-10 8-5-1-4 4-5-6 7-12 8-7 1-6 6 5 8-2-1 4c11 5 14 22 10 36z"/><path d="M36 13q9 9 9 25M17 24l2-2" fill="none"/><circle cx="25" cy="17" r="1.5" fill="currentColor" stroke="none"/><use href="#foot"/></g>
+    <g id="b"><circle cx="32" cy="8" r="3.5"/><path d="M32 12c-4 5-13 12-13 20 0 5 4 8 9 9l-6 5h20l-6-5c6-2 9-4 9-9 0-8-8-15-13-20z"/><path d="m35 19-6 10m-6 8h18" fill="none"/><use href="#foot"/></g>
+    <g id="q"><path d="m11 18 11 9 1-15 9 13 9-13 1 15 11-9-10 22H21z"/><g><circle cx="11" cy="16" r="3"/><circle cx="23" cy="10" r="3"/><circle cx="41" cy="10" r="3"/><circle cx="53" cy="16" r="3"/></g><path d="m22 40 20 0 2 6H20z"/><path d="M21 35q11-3 22 0" fill="none"/><use href="#foot"/></g>
+    <g id="k"><path d="M29 7h6v5h5v5h-5v5h-6v-5h-5v-5h5z"/><path d="M32 25c-11-12-24-5-18 7l8 11h20l8-11c6-12-7-19-18-7z"/><path d="m24 29 5 10m11-10-5 10" fill="none"/><path d="M21 40q11-4 22 0l1 6H20z"/><use href="#foot"/></g>
+  </defs>
+  <symbol id="wp" viewBox="0 0 64 64"><g fill="#fbfaf5" stroke="#16232b" color="#16232b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><use href="#p"/></g></symbol>
+  <symbol id="wr" viewBox="0 0 64 64"><g fill="#fbfaf5" stroke="#16232b" color="#16232b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><use href="#r"/></g></symbol>
+  <symbol id="wn" viewBox="0 0 64 64"><g fill="#fbfaf5" stroke="#16232b" color="#16232b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><use href="#n"/></g></symbol>
+  <symbol id="wb" viewBox="0 0 64 64"><g fill="#fbfaf5" stroke="#16232b" color="#16232b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><use href="#b"/></g></symbol>
+  <symbol id="wq" viewBox="0 0 64 64"><g fill="#fbfaf5" stroke="#16232b" color="#16232b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><use href="#q"/></g></symbol>
+  <symbol id="wk" viewBox="0 0 64 64"><g fill="#fbfaf5" stroke="#16232b" color="#16232b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><use href="#k"/></g></symbol>
+  <symbol id="bp" viewBox="0 0 64 64"><g fill="#233340" stroke="#0d1822" color="#dbe4e6" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><use href="#p"/></g></symbol>
+  <symbol id="br" viewBox="0 0 64 64"><g fill="#233340" stroke="#0d1822" color="#dbe4e6" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><use href="#r"/></g></symbol>
+  <symbol id="bn" viewBox="0 0 64 64"><g fill="#233340" stroke="#0d1822" color="#dbe4e6" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><use href="#n"/></g></symbol>
+  <symbol id="bb" viewBox="0 0 64 64"><g fill="#233340" stroke="#0d1822" color="#dbe4e6" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><use href="#b"/></g></symbol>
+  <symbol id="bq" viewBox="0 0 64 64"><g fill="#233340" stroke="#0d1822" color="#dbe4e6" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><use href="#q"/></g></symbol>
+  <symbol id="bk" viewBox="0 0 64 64"><g fill="#233340" stroke="#0d1822" color="#dbe4e6" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><use href="#k"/></g></symbol>
+</svg>

@@ -85,7 +85,7 @@ try{
  assert.equal((await db.prepare("SELECT games FROM account_ratings WHERE account_id='large0'").first()).games,2);
  // Workspace appearance is public, but only admins can edit event settings.
  const patchSettings = (change, cookie = root) => call('/api/settings','PATCH',change,cookie);
- assert.deepEqual((await state('')).settings, {glassMode:false, regularK:40, firstGameK:100, revision:0});
+ assert.deepEqual((await state('')).settings, {puzzleBeta:false, glassMode:false, regularK:40, firstGameK:100, revision:0});
  for (const cookie of ['', alpha]) {
    assert.equal((await patchSettings({glassMode:true},cookie)).status,403);
  }
@@ -94,7 +94,7 @@ try{
    patchSettings({glassMode:true}), patchSettings({regularK:64, firstGameK:120})
  ]);
  assert(settingsSaves.every(response => response.ok));
- assert.deepEqual((await state('')).settings,{glassMode:true,regularK:64,firstGameK:120,revision:2});
+ assert.deepEqual((await state('')).settings,{puzzleBeta:false,glassMode:true,regularK:64,firstGameK:120,revision:2});
  assert.equal((await state(alpha)).settings.glassMode,true);
  for (const username of ['FirstWhite','FirstBlack']) {
    assert.equal((await call('/api/accounts','POST',{username,password:'player-password',role:'viewer'},root)).status,201);
@@ -120,6 +120,14 @@ try{
  const restored = (await state('')).settings;
  assert.equal(restored.glassMode,false);
  assert.equal(restored.regularK,80);
+ assert.equal((await patchSettings({puzzleBeta:true},alpha)).status,403);
+ assert.equal((await patchSettings({puzzleBeta:'true'})).status,400);
+ assert.equal((await patchSettings({puzzleBeta:true})).status,200);
+ assert.equal((await state('')).settings.puzzleBeta,true);
+ assert.equal((await patchSettings({glassMode:true})).status,200);
+ assert.equal((await state(beta)).settings.puzzleBeta,true);
+ assert.equal((await patchSettings({puzzleBeta:false})).status,200);
+ assert.equal((await state('')).settings.puzzleBeta,false);
  console.log('PASS: admin-only shared Glass mode, concurrent settings edits, custom Elo factors and corrections using the original factors.');
  console.log('PASS: expected score and deterministic rating changes, first-game K factor, legacy game counts, defaults, account authorization, confirmed reports, repeated saves, concurrency, undo, new tournaments, archive persistence and replay prevention.');
 }finally{await mf.dispose();}

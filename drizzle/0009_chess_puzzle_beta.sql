@@ -1,0 +1,1 @@
+ALTER TABLE `workspace_settings` ADD `puzzle_beta` integer DEFAULT false NOT NULL;

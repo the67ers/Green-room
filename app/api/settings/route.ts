@@ -20,9 +20,12 @@ export async function PATCH(request: Request) {
   if (fields === 1 && typeof change.glassMode === 'boolean') {
     return json({ settings: await saveWorkspaceSettings({ glassMode: change.glassMode }) });
   }
+  if (fields === 1 && typeof change.puzzleBeta === 'boolean') {
+    return json({ settings: await saveWorkspaceSettings({ puzzleBeta: change.puzzleBeta }) });
+  }
   const { regularK, firstGameK } = change;
   if (fields === 2 && [regularK, firstGameK].every(k => Number.isInteger(k) && k >= 1 && k <= 1000)) {
     return json({ settings: await saveWorkspaceSettings({ regularK, firstGameK }) });
   }
-  return json({ error: 'Use a switch for Glass mode or whole K values from 1 to 1,000.' }, 400);
+  return json({ error: 'Choose one supported switch or enter whole K values from 1 to 1,000.' }, 400);
 }

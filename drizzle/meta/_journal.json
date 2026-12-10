@@ -64,6 +64,13 @@
       "when": 1795580509535,
       "tag": "0008_workspace_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796915175711,
+      "tag": "0009_chess_puzzle_beta",
+      "breakpoints": true
     }
   ]
 }
