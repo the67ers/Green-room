@@ -198,6 +198,80 @@ assert.equal((await call('/api/tournament','DELETE',{revision:cancelState.revisi
 assert.equal((await call('/api/checkin','POST',{windowId:cancelledWindow},memberCookie)).status,409);
 emptyState=await(await call('/api/tournament','GET',null,cookie)).json();assert.equal(emptyState.tournament,null);assert.equal(emptyState.checkin,null);
 console.log('PASS: cancellation authorization, CSRF, stale revisions, history preservation, empty state, recreation, and closing pending entry.');
+// Two independently versioned brackets share accounts and history.
+const endpoint=slot=>'/api/tournament?slot='+slot;
+const live=async(slot='main')=>(await call(endpoint(slot),'GET',null,cookie)).json();
+const createIn=async(slot,names,title,format='single')=>call(endpoint(slot),'PUT',{
+ revision:(await live(slot)).revision,createOnly:true,tournament:new Tournament(names,title,false,format).data()
+},cookie);
+assert.equal((await createIn('main',['A','B','C'],'First')).status,200);
+assert.equal((await createIn('second',['D','E'],'Second')).status,200);
+assert.equal((await createIn('second',['X','Y'],'Third')).status,409);
+const snapshot=async(slot,name)=>{
+ const state=await live(slot),from=state.slots.find(x=>x.id===slot),to=state.slots.find(x=>x.id!==slot);
+ const names=state.checkin && state.checkin.status!=='closed'?state.checkin.names:state.tournament.players.map(p=>p.name);
+ return {index:names.indexOf(name),name,from,to};
+};
+const move=(slot,body,session=cookie)=>call(endpoint(slot)+'&action=transfer','POST',body,session);
+let transfer=await snapshot('main','C');
+assert.equal((await move('main',transfer,memberCookie)).status,403);
+assert.equal((await move('main',transfer)).status,200);
+assert.equal((await move('main',transfer)).status,409);
+assert.deepEqual((await live()).tournament.players.map(p=>p.name),['A','B']);
+assert.deepEqual((await live('second')).tournament.players.map(p=>p.name),['D','E','C']);
+assert.equal((await move('second',await snapshot('second','C'))).status,200);
+const alphaState=await live(),alphaBracket=Tournament.restore(alphaState.tournament);
+let game=alphaBracket.rounds().flat().find(x=>x.ready);alphaBracket.choose(game.r,game.m,game.a.id);
+assert.equal((await call(endpoint('main'),'PUT',{revision:alphaState.revision,tournament:alphaBracket.data()},cookie)).status,200);
+assert.deepEqual((await live('second')).tournament.results,{});
+transfer=await snapshot('main','C');
+assert.equal((await (await move('main',transfer)).json()).confirmRestart,true);
+assert.equal((await move('main',{...transfer,confirmRestart:true})).status,200);
+// A small bracket pauses with its remaining player and resumes on a return move.
+assert.equal((await move('main',await snapshot('main','B'))).status,200);
+assert.equal((await live()).checkin.status,'holding');
+assert.deepEqual((await live()).checkin.names,['A']);
+assert.equal((await move('second',await snapshot('second','B'))).status,200);
+assert.deepEqual((await live()).tournament.players.map(p=>p.name),['A','B']);
+let end=await live('second');
+assert.equal((await call(endpoint('second'),'DELETE',{revision:end.revision,checkinId:end.checkin?.id||null},cookie)).status,200);
+assert.equal((await live()).tournament.title,'First');
+const createWindow={action:'create',createOnly:true,title:'Entrance',format:'swiss',minutes:20};
+assert.equal((await call('/api/checkin?slot=main','POST',createWindow,cookie)).status,409);
+assert.equal((await call('/api/checkin?slot=second','POST',createWindow,cookie)).status,201);
+const window=(await live('second')).checkin.id;
+assert.equal((await call('/api/checkin?slot=main','POST',{windowId:window},memberCookie)).status,409);
+assert.equal((await call('/api/checkin?slot=second','POST',{windowId:window},memberCookie)).status,200);
+const memberName=(await live('second')).checkin.names[0];
+assert.equal((await move('second',await snapshot('second',memberName))).status,200);
+assert.equal((await live('second')).checkin.count,0);
+assert.equal((await move('main',await snapshot('main',memberName))).status,200);
+assert.equal((await live('second')).checkin.count,1);
+console.log('PASS: concurrent events, transfers in both directions, admin authorization, stale requests, reseeding confirmation, holding small rosters, separate check-in and archiving.');
+
+// Equal revision and match numbers in two brackets must still identify different reports.
+for(const slot of ['main','second']){
+ const state=await live(slot);
+ assert.equal((await call(endpoint(slot),'DELETE',{revision:state.revision,checkinId:state.checkin?.id||null},cookie)).status,200);
+}
+const signupName=signupUser.user.username;
+for(const slot of ['main','second'])assert.equal((await createIn(slot,[memberName,signupName],slot+' rated','elo')).status,200);
+const sharedRevision=Math.max((await live()).revision,(await live('second')).revision);
+for(const slot of ['main','second']){
+ let state=await live(slot);
+ while(state.revision<sharedRevision){
+   assert.equal((await call(endpoint(slot),'PUT',{revision:state.revision,tournament:state.tournament},cookie)).status,200);
+   state=await live(slot);
+ }
+ assert.equal((await call(endpoint(slot),'POST',{action:'submit',revision:sharedRevision,matchKey:'0-0',choice:1},memberCookie)).status,200);
+}
+assert.equal((await live('second')).reports.length,1);
+assert.equal((await live()).reports.length,1);
+assert.equal((await call(endpoint('second'),'POST',{action:'confirm',revision:sharedRevision,matchKey:'0-0'},signupCookie)).status,200);
+assert.deepEqual((await live()).tournament.results,{});
+assert.equal((await live()).reports[0].status,'pending');
+assert.equal((await live('second')).tournament.results['0-0'],1);
+console.log('PASS: simultaneous Elo reports at the same revision and fixture number stay with their own tournament.');
 assert.equal((await call('/api/admin','DELETE',null,cookie)).status,200);
 assert.equal((await call('/api/tournament','PUT',{revision:initial.revision,tournament:initial.tournament},cookie)).status,401);
 const attacker={'cf-connecting-ip':'198.51.100.2'};
