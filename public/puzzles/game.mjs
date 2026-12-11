@@ -20,6 +20,18 @@ function coords(){
   const white=position.fen.split(' ')[1]==='w';
   return {files:[...(white?'abcdefgh':'hgfedcba')],ranks:[...(white?'87654321':'12345678')]};
 }
+function pieceIcon(color,type){
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  const use=document.createElementNS(svg.namespaceURI,'use');
+  use.setAttribute('href',symbols+color+type);
+  svg.setAttribute('viewBox','0 0 64 64');
+  svg.setAttribute('aria-hidden','true');
+  svg.append(use);
+  return svg;
+}
+function promptMove(){
+  return 'Choose a '+(board.turn()==='w'?'white':'black')+' piece.';
+}
 function renderBoard(restoreFocus=false){
   const container=el('puzzleBoard'),{files,ranks}=coords(),targets=new Set(selected?board.moves({square:selected,verbose:true}).map(m=>m.to):[]);
   const cells=[];
@@ -28,12 +40,12 @@ function renderBoard(restoreFocus=false){
     button.type='button';button.dataset.square=sq;
     const dark=('abcdefgh'.indexOf(file)+Number(rank))%2===1;
     button.className=['sq',dark?'dark':'',p?'occupied':'',selected===sq?'selected':'',targets.has(sq)?'target':'',last&&[last.slice(0,2),last.slice(2,4)].includes(sq)?'last':''].join(' ');
+    if(hasWon() && p?.type==='k' && p.color===board.turn())button.classList.add('mated');
+    if(hasWon() && sq===last?.slice(2,4))button.classList.add('winning-move');
     button.tabIndex=focusSquare===sq?0:-1;
     button.setAttribute('aria-label',sq+(p?', '+(p.color==='w'?'white ':'black ')+pieceName[p.type]:', empty')+(targets.has(sq)?', legal destination':''));
     button.setAttribute('aria-pressed',String(selected===sq));
-    if(p){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-      const use=document.createElementNS(svg.namespaceURI,'use');use.setAttribute('href',symbols+p.color+p.type);
-      svg.setAttribute('viewBox','0 0 64 64');svg.setAttribute('aria-hidden','true');svg.append(use);button.append(svg);}
+    if(p)button.append(pieceIcon(p.color,p.type));
     cells.push(button);
   }
   container.replaceChildren(...cells);
@@ -49,15 +61,37 @@ function renderDetails(){
     b.classList.toggle('done',done(id));return b;
   });
   el('puzzleSteps').replaceChildren(...steps);
-  el('puzzleTurn').textContent=(position.fen.split(' ')[1]==='w'?'White':'Black')+' to play';
-  el('puzzleGoal').textContent='Mate in '+(position.goal===1?'one':'two');
+  const won=hasWon(), side=position.fen.split(' ')[1]==='w'?'White':'Black';
+  el('puzzleTurn').style.setProperty('--side-color',side==='White'?'#fff':'#202621');
+  el('puzzleDialog').classList.toggle('puzzle-solved',won);
+  el('puzzleTurn').textContent=won?(score===5?'Set complete':'Puzzle solved'):side+' to move';
+  el('puzzleGoal').textContent=won?'Checkmate!':'Mate in '+(position.goal===1?'one':'two');
+  const history=board.history({verbose:true});
+  const line=el('puzzleLine');
+  line.hidden=!history.length;
+  line.querySelector('ol').replaceChildren(...history.map(move=>{
+    const item=document.createElement('li');
+    const color=move.color==='w'?'White':'Black';
+    item.textContent=move.san;
+    item.dataset.color=move.color;
+    item.setAttribute('aria-label',color+' played '+move.san);
+    return item;
+  }));
   el('puzzleTitle').textContent=position.title;
   el('puzzleHint').hidden=hasWon()||retrying;
   el('puzzleNext').hidden=!hasWon()&&!retrying;
   el('puzzleNext').textContent=retrying?'Try again':score===5?'Next five puzzles':'Next puzzle';
   el('puzzlePromotion').hidden=!promotion;
+  el('puzzleBoard').inert=Boolean(promotion);
+  if(promotion){
+    el('promotionTitle').textContent='Promote on '+promotion.slice(2,4);
+    for(const button of el('promotionChoices').children){
+      button.replaceChildren(pieceIcon(board.turn(),button.dataset.piece),pieceName[button.dataset.piece]);
+    }
+  }
 }
 function startPosition(){
+  el('puzzleDialog').classList.remove('fresh-mate');
   position=bank.get(group()[deck.index]);
   const restored=resume(position,deck.paths[position.id]);board=restored.board;deck.paths[position.id]=restored.path;
   selected=null;retrying=false;promotion=null;last=restored.path.at(-1);
@@ -65,34 +99,37 @@ function startPosition(){
   for(const [kind,labels] of [['files',files],['ranks',ranks]]){
     document.querySelector('.puzzle-'+kind).replaceChildren(...labels.map(label=>{const s=document.createElement('span');s.textContent=label;return s;}));
   }
-  if(hasWon())report('Solved! '+position.explanation,'good');
+  if(hasWon())report(position.explanation,'good');
   else if(last)report('Your opponent played '+last.slice(0,2)+' to '+last.slice(2,4)+'. Find the checkmate.');
-  else report('Select a piece, then its destination.');
+  else report(promptMove());
   renderDetails();renderBoard();persist();
 }
 function play(uci){
   const result=attempt(position,deck.paths[position.id],uci);board=result.board;last=result.last;selected=null;promotion=null;
   retrying=result.kind==='retry';deck.paths[position.id]=result.path;persist();
-  report(result.message,retrying||result.kind==='illegal'?'retry':'good');
-  renderDetails();renderBoard(true);
+  const mate=result.kind==='solved';
+  report(mate?'Checkmate! '+position.explanation:result.message,retrying||result.kind==='illegal'?'retry':'good');
+  el('puzzleDialog').classList.toggle('fresh-mate',mate);
+  renderDetails();renderBoard(!mate&&!retrying);
+  if(mate||retrying)el('puzzleNext').focus({preventScroll:true});
 }
 function clickSquare(sq){
   focusSquare=sq;
   if(retrying){report('Choose Try again to return to the position before your move.','retry');return;}
-  if(hasWon()){report('Solved! '+position.explanation,'good');return;}
-  if(promotion){report('Choose your promotion piece below the board.');return;}
+  if(hasWon())return;
+  if(promotion)return;
   const p=board.get(sq);
   if(p?.color===board.turn()){
     selected=selected===sq?null:sq;
     const n=selected?board.moves({square:sq}).length:0;
-    report(selected?(n?'Choose a highlighted destination for the '+pieceName[p.type]+'.':'This '+pieceName[p.type]+' has no legal move. Choose another piece.'):'Select a piece, then its destination.');
+    report(selected?(n?'Choose a highlighted destination for the '+pieceName[p.type]+'.':'This '+pieceName[p.type]+' has no legal move. Choose another piece.'):promptMove());
     renderBoard(true);return;
   }
   if(!selected){report('Select one of your own pieces first.','retry');return;}
   const choices=board.moves({square:selected,verbose:true}).filter(m=>m.to===sq);
   if(!choices.length){report('The '+pieceName[board.get(selected).type]+' cannot legally move from '+selected+' to '+sq+'. Try a highlighted square.','retry');renderBoard(true);return;}
   if(choices.some(m=>m.promotion)){
-    promotion=selected+sq;renderDetails();report('Choose the piece your pawn promotes to.');
+    promotion=selected+sq;renderDetails();report('Choose a promotion piece.');
     el('puzzlePromotion').querySelector('button').focus();return;
   }
   play(selected+sq);
@@ -107,9 +144,17 @@ function initialize(){
     e.target.tabIndex=-1;cells[next].tabIndex=0;focusSquare=cells[next].dataset.square;cells[next].focus();
   };
   for(const type of ['q','r','b','n']){
-    const button=document.createElement('button');button.type='button';button.className='btn';button.textContent=pieceName[type];
-    button.onclick=()=>{if(promotion)play(promotion+type);};el('puzzlePromotion').querySelector('div').append(button);
+    const button=document.createElement('button');button.type='button';button.dataset.piece=type;
+    button.onclick=()=>{if(promotion)play(promotion+type);};el('promotionChoices').append(button);
   }
+  function cancelPromotion(){
+    promotion=null;focusSquare=selected;
+    renderDetails();renderBoard(true);report('Choose a destination for your pawn.');
+  }
+  el('promotionCancel').onclick=cancelPromotion;
+  el('puzzleDialog').addEventListener('cancel',e=>{
+    if(promotion){e.preventDefault();cancelPromotion();}
+  });
   el('puzzleSteps').onclick=e=>{const b=e.target.closest('[data-index]');if(b){deck.index=Number(b.dataset.index);startPosition();el('puzzleSteps').children[deck.index].focus();}};
   el('puzzleNext').onclick=()=>{
     if(retrying){startPosition();el('puzzleBoard').querySelector('[tabindex="0"]').focus();return;}
