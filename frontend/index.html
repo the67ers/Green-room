@@ -99,7 +99,7 @@ body[data-load="loading"] .app,body[data-load="error"] .app{display:none}body[da
 </section>
 <section class="account-card appearance-setting puzzle-setting" data-admin-only aria-labelledby="puzzleSettingTitle">
  <div class="appearance-copy"><h2 id="puzzleSettingTitle"><label for="puzzleSetting">Chess puzzles (beta)</label></h2>
- <p id="puzzleSettingHelp" class="subtle">Let everyone play a five-puzzle warm-up while they wait.</p></div>
+ <p id="puzzleSettingHelp" class="subtle">Let signed-in members play a five-puzzle warm-up while they wait.</p></div>
  <label class="capacity-toggle glass-switch"><input id="puzzleSetting" type="checkbox" role="switch" aria-labelledby="puzzleSettingTitle" aria-describedby="puzzleSettingHelp" disabled><span class="switch-track" aria-hidden="true"></span><span id="puzzleSettingState" aria-hidden="true">Off</span></label>
 </section>
 <div class="admin-tools-grid"><article class="account-card"><h2>Check-in QR</h2><p class="subtle">Display a scannable code so contestants can sign in and check in.</p><button class="btn" data-admin-only id="qrOpen">Open check-in QR</button></article><article class="account-card"><h2>Big-screen display</h2><p class="subtle">Show current matches, recent results, and upcoming games on a projector.</p><button class="btn" data-admin-only id="projectorOpen">Open big-screen display</button></article></div><details class="account-card elo-settings" data-admin-only>
@@ -268,7 +268,7 @@ async function saveWorkspaceChange(change) {
     if (!response.ok) throw Error(data.error || 'Could not save settings.');
     acceptWorkspaceSettings(data.settings);
     if ('regularK' in change) editingFactors = false;
-    toast('puzzleBeta' in change ? (change.puzzleBeta ? 'Chess puzzles are open for everyone.' : 'Chess puzzles are turned off.') : 'glassMode' in change ? (change.glassMode ? 'Glass mode is on for everyone.' : 'Glass mode is off for everyone.') : 'Elo settings saved.');
+    toast('puzzleBeta' in change ? (change.puzzleBeta ? 'Chess puzzles are open for signed-in members.' : 'Chess puzzles are turned off.') : 'glassMode' in change ? (change.glassMode ? 'Glass mode is on for everyone.' : 'Glass mode is off for everyone.') : 'Elo settings saved.');
   } catch (error) {
     toast(error.message || 'Could not save settings. Try again.');
     await sync(true);
@@ -279,18 +279,20 @@ async function saveWorkspaceChange(change) {
 }
 let waitingAtPuzzleOpen = false;
 function renderPuzzleAccess() {
-  $('puzzleLaunch').classList.toggle('hidden', !workspaceSettings.puzzleBeta || currentWorkspace!=='tournament');
-  if (!workspaceSettings.puzzleBeta && $('puzzleDialog').open) $('puzzleDialog').close();
+  const canPlay = Boolean(currentAccount?.id) && workspaceSettings.puzzleBeta;
+  $('puzzleLaunch').classList.toggle('hidden', !canPlay || currentWorkspace!=='tournament');
+  if (!canPlay && $('puzzleDialog').open) $('puzzleDialog').close();
   $('puzzleReady').hidden = !(waitingAtPuzzleOpen && hasSharedTournament && checkinData?.status!=='open');
 }
 $('puzzleSetting').onchange = event => saveWorkspaceChange({puzzleBeta:event.target.checked});
 $('playPuzzles').onclick = async () => {
-  if (!workspaceSettings.puzzleBeta) return;
+  if (!currentAccount?.id || !workspaceSettings.puzzleBeta) return;
+  const accountId = currentAccount.id;
   const button = $('playPuzzles');
   button.disabled = true;
   try {
     const {openPuzzles} = await import('/puzzles/game.mjs');
-    await openPuzzles(currentAccount?.id||'guest', () => workspaceSettings.puzzleBeta);
+    await openPuzzles(accountId, () => workspaceSettings.puzzleBeta && currentAccount?.id === accountId);
     waitingAtPuzzleOpen = !hasSharedTournament || checkinData?.status==='open';
     renderPuzzleAccess();
   } catch { toast('Chess puzzles could not load. Try again.'); }

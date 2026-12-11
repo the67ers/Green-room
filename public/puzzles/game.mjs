@@ -173,7 +173,7 @@ function initialize(){
   initialized=true;
 }
 export function openPuzzles(account,enabled){
-  if(!enabled())return;
+  if(!account || !enabled())return;
   if(!initialized)initialize();
   key='greenroom-puzzles-v1:'+account;deck=readDeck();startPosition();
   if(!el('puzzleDialog').open)el('puzzleDialog').showModal();
