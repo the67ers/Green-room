@@ -6,6 +6,7 @@ export async function POST(request:Request){
   const slot=requestSlot(request);
   if(!sameOrigin(request))return json({error:'Invalid origin.'},403);
   const user=await currentUser(request);if(!user)return json({error:'Sign in to check in.'},401);
+  if(user.needsChessUsername)return json({error:'Add your Chess.com username before checking in.'},403);
   let body;try{body=await readJson(request,3000);}catch{return json({error:'Invalid check-in request.'},400);}
   await finalizeCheckin(slot);const db=database();
   if(body.action==='start'){

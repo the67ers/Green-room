@@ -20,14 +20,16 @@ export function cookieToken(request: Request) {
 export function sessionCookie(request: Request, value: string, maxAge = 28800) {
   return `gr_admin=${value}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${new URL(request.url).protocol === 'https:' ? '; Secure' : ''}`;
 }
-export type AppUser = {id:string;username:string;role:'admin'|'viewer';protected:boolean};
+export type AppUser = {id:string;username:string;role:'admin'|'viewer';protected:boolean;needsChessUsername?:boolean};
 export async function currentUser(request: Request): Promise<AppUser|null> {
   const token=cookieToken(request);if(!token)return null;
   const session=await database().prepare('SELECT account_id FROM admin_sessions WHERE token_hash = ? AND expires_at > ?').bind(await hash(token),Date.now()).first<{account_id:string|null}>();
   if(!session)return null;
   if(!session.account_id)return {id:'system-admin',username:'admin',role:'admin',protected:true};
-  const user=await database().prepare('SELECT id,COALESCE(display_username,username) AS username,role FROM accounts WHERE id = ? AND disabled = 0').bind(session.account_id).first<{id:string;username:string;role:'admin'|'viewer'}>();
-  return user?{...user,protected:false}:null;
+  const user=await database().prepare('SELECT id,COALESCE(display_username,username) AS username,role,NOT EXISTS(SELECT 1 FROM chess_profiles WHERE account_id=accounts.id) AS missingProfile FROM accounts WHERE id = ? AND disabled = 0').bind(session.account_id).first<{id:string;username:string;role:'admin'|'viewer';missingProfile:number}>();
+  if(!user)return null;
+  const {missingProfile,...account}=user;
+  return {...account,protected:false,needsChessUsername:account.role==='viewer' && Boolean(missingProfile)};
 }
 export async function isAdmin(request: Request) {return (await currentUser(request))?.role==='admin';}
 export async function derivePassword(password:string,salt:string) {

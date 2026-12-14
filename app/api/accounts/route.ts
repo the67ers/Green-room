@@ -41,9 +41,9 @@ async function mutate(request:Request,method:string){
     if(!['viewer','admin'].includes(body.role)||!passwordValid(body.password))return json({error:'Choose a role and a password with 8–200 characters.'},400);
     if(body.role==='admin'&&!user.protected)return json({error:'Only the original admin can give admin access.'},403);
     const chess = chessUsername(body.chessUsername);
-    if (!chess) return json({error:chessUsernameError},400);
+    if (!chess && (body.role!=='admin' || body.chessUsername)) return json({error:chessUsernameError},400);
     const id=crypto.randomUUID(),salt=randomHex(),passwordHash=await derivePassword(body.password,salt);
-    const [result]=await db.batch([db.prepare('INSERT INTO accounts (id,username,display_username,role,disabled,password_hash,salt,created_at) VALUES (?,?,?,?,0,?,?,?) ON CONFLICT(username) DO NOTHING RETURNING id').bind(id,username,displayUsername,body.role,passwordHash,salt,Date.now()),addProfile(id,chess)]);
+    const [result]=await db.batch([db.prepare('INSERT INTO accounts (id,username,display_username,role,disabled,password_hash,salt,created_at) VALUES (?,?,?,?,0,?,?,?) ON CONFLICT(username) DO NOTHING RETURNING id').bind(id,username,displayUsername,body.role,passwordHash,salt,Date.now()),...(chess ? [addProfile(id,chess)] : [])]);
     return result.results.length?json({success:true},201):json({error:'That username is already in use.'},409);
   }
   if(typeof body.id!=='string')return json({error:'Choose an account.'},400);

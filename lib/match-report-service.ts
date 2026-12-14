@@ -33,6 +33,7 @@ export async function reportState(slot:Slot,t:any,revision:number,user:AppUser|n
 export async function reportAction(request:Request){
  if(!sameOrigin(request))return json({error:'Invalid origin.'},403);
  const user=await currentUser(request);if(!user)return json({error:'Sign in first.'},401);
+ if(user.needsChessUsername)return json({error:'Add your Chess.com username before reporting results.'},403);
  let b;try{b=await readJson(request,2000);}catch{return json({error:'Invalid result report.'},400);}
  const slot=requestSlot(request);
  const db=database(),row=await db.prepare(`SELECT data,revision FROM tournaments WHERE id='${slot}'`).first<{data:string;revision:number}>();

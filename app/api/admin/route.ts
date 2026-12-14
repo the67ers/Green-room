@@ -1,4 +1,4 @@
-import { addProfile, chessUsername, chessUsernameError, profileFor } from '../../../lib/chess-profile';
+import { addProfile, chessUsername, chessUsernameError } from '../../../lib/chess-profile';
 import { env } from 'cloudflare:workers';
 import { cookieToken, currentUser, database, derivePassword, equalHash, randomHex, hash, json, readJson, sameOrigin, sessionCookie } from '../../../lib/tournament-service';
 export const dynamic = 'force-dynamic';
@@ -12,8 +12,8 @@ export async function POST(request: Request) {
   const key=await hash(request.headers.get('cf-connecting-ip')||'local-preview');
   const attempt=await db.prepare('INSERT INTO login_attempts (key,count,expires_at) VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET count=CASE WHEN expires_at <= ? THEN 1 ELSE count+1 END, expires_at=CASE WHEN expires_at <= ? THEN ? ELSE expires_at END RETURNING count').bind(key,now+15*60*1000,now,now,now+15*60*1000).first<{count:number}>();
   if(attempt&&attempt.count>10)return json({error:'Too many attempts. Try again in 15 minutes.'},429,{'Retry-After':'900'});
-  let password: unknown,username:unknown,profile:unknown;
-  try{const body=await readJson(request,2000);password=body.password;username=body.username;profile=body.chessUsername;}catch{return json({error:'Enter your username and password.'},400);}
+  let password: unknown,username:unknown;
+  try{const body=await readJson(request,2000);password=body.password;username=body.username;}catch{return json({error:'Enter your username and password.'},400);}
   const invalid=()=>json({error:'Incorrect username or password.'},401);
   if(typeof password!=='string'||password.length>200||typeof username!=='string'||username.length>32)return invalid();
   username=username.trim().toLowerCase();
@@ -26,20 +26,28 @@ export async function POST(request: Request) {
     if(!account||account.disabled||!equalHash(supplied,account.password_hash))return invalid();
     accountId=account.id;
   }
-  const id = accountId ?? 'system-admin';
-  const needsProfile = !await profileFor(id);
-  const chess = chessUsername(profile);
-  if (needsProfile && !chess) {
-    return json({needsChessUsername:true, error:profile === undefined ? 'Add your Chess.com username to finish signing in.' : chessUsernameError}, 422);
-  }
   const token=randomHex();
   await db.batch([
-    ...(needsProfile && chess ? [addProfile(id,chess)] : []),
     db.prepare('DELETE FROM admin_sessions WHERE expires_at <= ?').bind(now),
     db.prepare('INSERT INTO admin_sessions (token_hash,expires_at,account_id) VALUES (?,?,?)').bind(await hash(token),now+28800000,accountId),
     db.prepare('DELETE FROM login_attempts WHERE key = ?').bind(key),
   ]);
   return json({signedIn:true},200,{'Set-Cookie':sessionCookie(request,token)});
+}
+export async function PATCH(request: Request) {
+  if (!sameOrigin(request)) return json({error:'Invalid origin.'},403);
+  const user = await currentUser(request);
+  if (!user) return json({error:'Please sign in again.'},401);
+  if (!user.needsChessUsername) return json({error:'Your account is already set up.'},409);
+  let body;
+  try { body = await readJson(request,2000); }
+  catch { return json({error:chessUsernameError},400); }
+  if (body?.accountId !== user.id) return json({error:'Your signed-in account changed. Please refresh.'},409);
+  const chess = chessUsername(body.chessUsername);
+  if (!chess) return json({error:chessUsernameError},400);
+  const saved = await addProfile(user.id,chess).run();
+  if (!saved.meta.changes) return json({error:'Your profile changed. Please refresh.'},409);
+  return json({success:true});
 }
 export async function DELETE(request: Request) {
   if(!sameOrigin(request))return json({error:'Invalid origin.'},403);
