@@ -85,7 +85,7 @@ try{
  assert.equal((await db.prepare("SELECT games FROM account_ratings WHERE account_id='large0'").first()).games,2);
  // Workspace appearance is public, but only admins can edit event settings.
  const patchSettings = (change, cookie = root) => call('/api/settings','PATCH',change,cookie);
- assert.deepEqual((await state('')).settings, {puzzleBeta:false, glassMode:false, regularK:40, firstGameK:100, revision:0});
+ assert.deepEqual((await state('')).settings, {puzzleCount:5, puzzleBeta:false, glassMode:false, regularK:40, firstGameK:100, revision:0});
  for (const cookie of ['', alpha]) {
    assert.equal((await patchSettings({glassMode:true},cookie)).status,403);
  }
@@ -94,7 +94,7 @@ try{
    patchSettings({glassMode:true}), patchSettings({regularK:64, firstGameK:120})
  ]);
  assert(settingsSaves.every(response => response.ok));
- assert.deepEqual((await state('')).settings,{puzzleBeta:false,glassMode:true,regularK:64,firstGameK:120,revision:2});
+ assert.deepEqual((await state('')).settings,{puzzleCount:5,puzzleBeta:false,glassMode:true,regularK:64,firstGameK:120,revision:2});
  assert.equal((await state(alpha)).settings.glassMode,true);
  for (const username of ['FirstWhite','FirstBlack']) {
    assert.equal((await call('/api/accounts','POST',{username,chessUsername:username,password:'player-password',role:'viewer'},root)).status,201);
@@ -126,6 +126,30 @@ try{
  assert.equal((await state('')).settings.puzzleBeta,true);
  assert.equal((await patchSettings({glassMode:true})).status,200);
  assert.equal((await state(beta)).settings.puzzleBeta,true);
+ const updateSet=(id,change,auth=root)=>call('/api/accounts','PATCH',{id,...change},auth);
+ assert.equal((await patchSettings({puzzleCount:9},alpha)).status,403);
+ assert.equal((await updateSet(a.id,{resetPuzzles:true},alpha)).status,403);
+ for (const puzzleCount of [0,21,1.5,'4',false]){
+   assert.equal((await patchSettings({puzzleCount})).status,400);
+   assert.equal((await updateSet(a.id,{puzzleCount})).status,400);
+ }
+ assert.equal((await patchSettings({puzzleCount:9})).status,200);
+ assert.equal((await updateSet(a.id,{puzzleCount:7})).status,200);
+ assert.equal((await updateSet(a.id,{resetPuzzles:true})).status,200);
+ assert.equal((await updateSet(a.id,{resetPuzzles:true})).status,200);
+ assert.equal((await updateSet('missing',{resetPuzzles:true})).status,404);
+ assert.equal((await updateSet(a.id,{resetPuzzles:false})).status,400);
+ assert.equal((await state(alpha)).user.puzzleReset,2);
+ assert.equal((await state(alpha)).user.puzzleCount,7);
+ assert.equal((await list()).find(p=>p.id===a.id).puzzleCount,7);
+ const other=await state(beta);
+ assert.equal(other.settings.puzzleCount,9);
+ assert.equal(other.user.puzzleCount??null,null);
+ assert.equal(other.user.puzzleReset??0,0);
+ assert.equal((await updateSet(a.id,{puzzleCount:null})).status,200);
+ assert.equal((await state(alpha)).user.puzzleCount,null);
+ assert.equal((await state(alpha)).user.puzzleReset,2);
+ console.log('PASS: admin puzzle sizes and individual resets are authorized, isolated and persistent.');
  assert.equal((await patchSettings({puzzleBeta:false})).status,200);
  assert.equal((await state('')).settings.puzzleBeta,false);
  console.log('PASS: admin-only shared Glass mode, concurrent settings edits, custom Elo factors and corrections using the original factors.');

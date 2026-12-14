@@ -17,12 +17,14 @@ export async function GET(request: Request) {
   const user=await currentUser(request);
   const raw=row?JSON.parse(row.data):null,t=raw?.format==='elo'?await hydrateElo(raw):raw;
   const accountElo=user?(await ratings()).get(user.id)??400:null;
-  const [reports, checkin, settings, slots] = await Promise.all([
+  const [reports, checkin, settings, slots, puzzles] = await Promise.all([
     t ? reportState(slot,t, row!.revision, user) : { playerId: null, reports: [] },
     checkinState(slot,user?.id),
     getWorkspaceSettings(), tournamentDirectory(user),
+    user ? database().prepare('SELECT puzzle_count AS puzzleCount, reset_version AS puzzleReset FROM puzzle_preferences WHERE account_id = ?')
+      .bind(user.id).first<{puzzleCount: number | null; puzzleReset: number}>() : null,
   ]);
-  return json({...reports,slots,slot,checkin,settings,user:user?{...user,elo:accountElo}:null,tournament:t,revision:row?.revision||0,admin:user?.role==='admin'});
+  return json({...reports,slots,slot,checkin,settings,user:user?{...user,...puzzles,elo:accountElo}:null,tournament:t,revision:row?.revision||0,admin:user?.role==='admin'});
 }
 export async function PUT(request: Request) {
   const slot=requestSlot(request);

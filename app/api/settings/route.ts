@@ -1,5 +1,5 @@
 import { isAdmin, json, readJson, sameOrigin } from '../../../lib/tournament-service';
-import { saveWorkspaceSettings } from '../../../lib/workspace-settings';
+import { saveWorkspaceSettings, validPuzzleCount } from '../../../lib/workspace-settings';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +22,10 @@ export async function PATCH(request: Request) {
   }
   if (fields === 1 && typeof change.puzzleBeta === 'boolean') {
     return json({ settings: await saveWorkspaceSettings({ puzzleBeta: change.puzzleBeta }) });
+  }
+  if (fields === 1 && 'puzzleCount' in change) {
+    if (!validPuzzleCount(change.puzzleCount)) return json({ error: 'Choose 1 to 20 puzzles per set.' }, 400);
+    return json({ settings: await saveWorkspaceSettings({ puzzleCount: change.puzzleCount }) });
   }
   const { regularK, firstGameK } = change;
   if (fields === 2 && [regularK, firstGameK].every(k => Number.isInteger(k) && k >= 1 && k <= 1000)) {

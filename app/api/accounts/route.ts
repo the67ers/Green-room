@@ -1,3 +1,4 @@
+import { validPuzzleCount } from '../../../lib/workspace-settings';
 import { addProfile, chessUsername, chessUsernameError, profileFor } from '../../../lib/chess-profile';
 import { currentUser, database, derivePassword, json, randomHex, readJson, sameOrigin } from '../../../lib/tournament-service';
 import {ratings} from '../../../lib/elo-service';
@@ -6,13 +7,36 @@ const projection='id,COALESCE(display_username,username) AS username,email,role,
 export async function GET(request:Request){
   const user=await currentUser(request);if(user?.role!=='admin')return json({error:'Admin access is required.'},403);
   const rows=await database().prepare(`SELECT ${projection} FROM accounts ORDER BY username`).all();
-  const values=await ratings();return json({accounts:[{id:'system-admin',username:'admin',role:'admin',disabled:0,protected:true,chessUsername:await profileFor('system-admin')},...rows.results].map((a:any)=>({...a,elo:values.get(a.id)??400})),currentUserId:user.id});
+  const [values, preferences] = await Promise.all([
+    ratings(), database().prepare('SELECT account_id AS id, puzzle_count AS count FROM puzzle_preferences WHERE puzzle_count IS NOT NULL').all<{id:string;count:number}>()
+  ]);
+  const sizes = new Map(preferences.results.map(p=>[p.id,p.count]));
+  return json({accounts:[{id:'system-admin',username:'admin',role:'admin',disabled:0,protected:true,chessUsername:await profileFor('system-admin')},...rows.results].map((a:any)=>({...a,puzzleCount:sizes.get(a.id)??null,elo:values.get(a.id)??400})),currentUserId:user.id});
 }
 async function mutate(request:Request,method:string){
   if(!sameOrigin(request))return json({error:'Invalid origin.'},403);
   const user=await currentUser(request);if(user?.role!=='admin')return json({error:'Admin access is required.'},403);
   const db=database();let body;
   try{body=await readJson(request,5000);}catch{return json({error:'Enter valid account details.'},400);}
+  if (method==='PATCH' && (body?.resetPuzzles !== undefined || body?.puzzleCount !== undefined)) {
+    const reset = body.resetPuzzles === true;
+    if (typeof body.id !== 'string' || Object.keys(body).length !== 2 ||
+        (!reset && body.puzzleCount !== null && !validPuzzleCount(body.puzzleCount))) {
+      return json({error:'Choose 1 to 20 puzzles, the event default, or a reset.'},400);
+    }
+    const target = body.id==='system-admin' ? {role:'admin'} :
+      await db.prepare('SELECT role FROM accounts WHERE id=?').bind(body.id).first<{role:string}>();
+    if (!target) return json({error:'Account not found.'},404);
+    if (target.role==='admin' && !user.protected) return json({error:'Only the original admin can manage puzzles for admins.'},403);
+    // Change only one setting so a reset never overwrites a concurrent size edit.
+    const update = reset ? 'reset_version=reset_version+1' : 'puzzle_count=excluded.puzzle_count';
+    const saved = await db.prepare(`
+      INSERT INTO puzzle_preferences (account_id,puzzle_count,reset_version)
+      SELECT ?,?,? WHERE ?='system-admin' OR EXISTS (SELECT 1 FROM accounts WHERE id=? AND (role!='admin' OR ?=1))
+      ON CONFLICT(account_id) DO UPDATE SET ${update}
+    `).bind(body.id,reset?null:body.puzzleCount,Number(reset),body.id,body.id,Number(user.protected)).run();
+    return saved.meta.changes ? json({success:true}) : json({error:'Account changed. Refresh and try again.'},409);
+  }
   if (method==='PATCH' && body.chessUsername !== undefined) {
     const chess = chessUsername(body.chessUsername);
     if (!chess || typeof body.id !== 'string' || Object.keys(body).length !== 2) return json({error:chessUsernameError},400);
@@ -53,7 +77,7 @@ async function mutate(request:Request,method:string){
   if(body.id===user.id)return json({error:'Use another admin account to change your own account.'},400);
   if(!user.protected&&(body.role!==undefined||existing.role==='admin'))return json({error:'Only the original admin can change admin permissions or manage admin accounts.'},403);
   if(method==='DELETE'){
-    await db.batch([db.prepare('DELETE FROM chess_profiles WHERE account_id=?').bind(body.id),db.prepare('DELETE FROM admin_sessions WHERE account_id = ?').bind(body.id),db.prepare('DELETE FROM accounts WHERE id = ?').bind(body.id)]);return json({success:true});
+    await db.batch([db.prepare('DELETE FROM puzzle_preferences WHERE account_id=?').bind(body.id),db.prepare('DELETE FROM chess_profiles WHERE account_id=?').bind(body.id),db.prepare('DELETE FROM admin_sessions WHERE account_id = ?').bind(body.id),db.prepare('DELETE FROM accounts WHERE id = ?').bind(body.id)]);return json({success:true});
   }
   const changes:string[]=[],values:(string|number)[]=[];
   if(body.username!==undefined){

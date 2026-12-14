@@ -11,12 +11,48 @@ function shuffled(list) {
   for(let i=copy.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]];}
   return copy;
 }
-export function newDeck() {
-  const easy=shuffled(positions.filter(p=>p.goal===1));
-  const longer=shuffled(positions.filter(p=>p.goal===2));
+const bank=new Map(positions.map(p=>[p.id,p]));
+export function newDeck(size=5,reset=0) {
+  const tiers=['Beginner','Intermediate','Advanced'].map(level=>
+    shuffled(positions.filter(p=>p.difficulty===level).map(p=>p.id)));
   const order=[];
-  for(let i=0;i<4;i++)order.push(...easy.splice(0,3),...longer.splice(0,2));
-  return {order:order.map(p=>p.id),start:0,index:0,paths:{}};
+  // Alternate short and long tactics, spacing the harder defenses throughout a cycle.
+  while(tiers.some(tier=>tier.length)){
+    for(const i of [0,1,0,2,0,1,0,1,0,2])if(tiers[i].length)order.push(tiers[i].pop());
+  }
+  return {order,size,reset,index:0,paths:{}};
+}
+
+export function nextSet(deck,size=deck.size,reset=deck.reset){
+  const current=deck.order.slice(0,deck.size);
+  const remaining=deck.order.slice(deck.size);
+  if(remaining.length<size){
+    // Finish the pool even for sizes that don't divide 120. Keep the previous set
+    // at the back so a reset never deals a puzzle that was just on screen.
+    const excluded=new Set([...remaining,...current]);
+    remaining.push(...newDeck().order.filter(id=>!excluded.has(id)),...current);
+  }
+  return {order:remaining,size,reset,index:0,paths:{}};
+}
+
+export function configureDeck(saved,size=5,reset=0){
+  if(!Number.isInteger(size)||size<1||size>20)size=5;
+  if(saved && saved.size===undefined && Array.isArray(saved.order) && saved.order.length===20 &&
+      [0,5,10,15].includes(saved.start)){
+    // Keep the user's active set from the original 20-position library.
+    const active=saved.order.slice(saved.start,saved.start+5);
+    const migrated=newDeck();
+    migrated.order=[...active,...migrated.order.filter(id=>!active.includes(id))];
+    migrated.paths=Object.fromEntries(active.filter(id=>saved.paths?.[id]).map(id=>[id,saved.paths[id]]));
+    saved={...migrated,index:saved.index};
+  }
+  if(!validDeck(saved))return newDeck(size,reset);
+  if(saved.reset!==reset)return nextSet(saved,size,reset);
+  const deck={...saved,size,index:Math.min(saved.index,size-1)};
+  if(deck.order.length<size){
+    deck.order=[...deck.order,...newDeck().order.filter(id=>!deck.order.includes(id))];
+  }
+  return deck;
 }
 export function resume(position,path=[]) {
   const board=new Chess(position.fen);
@@ -25,9 +61,11 @@ export function resume(position,path=[]) {
   return {board,path:[...path]};
 }
 export function validDeck(d) {
-  return d && Array.isArray(d.order) && d.order.length===positions.length && new Set(d.order).size===positions.length &&
-    d.order.every(id=>positions.some(p=>p.id===id)) && [0,5,10,15].includes(d.start) && Number.isInteger(d.index) &&
-    d.index>=0&&d.index<5 && d.paths && typeof d.paths==='object' && !Array.isArray(d.paths);
+  return d && Number.isInteger(d.size) && d.size>=1 && d.size<=20 && Number.isSafeInteger(d.reset) &&
+    Array.isArray(d.order) && d.order.length>=d.size && d.order.length<=positions.length &&
+    new Set(d.order).size===d.order.length && d.order.every(id=>bank.has(id)) &&
+    Number.isInteger(d.index) && d.index>=0 && d.index<d.size &&
+    d.paths && typeof d.paths==='object' && !Array.isArray(d.paths);
 }
 export function solved(position,path) {
   return Array.isArray(path)&&position.lines.some(line=>line.length===path.length&&line.every((m,i)=>m===path[i]));

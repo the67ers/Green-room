@@ -1,4 +1,6 @@
-export const positions = [
+import {tactics} from './tactics.mjs';
+
+const originals = [
   {
     "id": "two-rook-ladder",
     "title": "Two-rook ladder",
@@ -300,4 +302,9 @@ export const positions = [
       ]
     ]
   }
+];
+
+export const positions = [
+  ...originals.map(p=>({...p,difficulty:p.goal===1?'Beginner':'Intermediate'})),
+  ...tactics,
 ];

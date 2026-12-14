@@ -78,6 +78,13 @@
       "when": 1797225249177,
       "tag": "0010_chess_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1797276791880,
+      "tag": "0011_puzzle_preferences",
+      "breakpoints": true
     }
   ]
 }

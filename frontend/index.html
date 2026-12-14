@@ -105,7 +105,7 @@ body[data-load="loading"] .app,body[data-load="error"] .app{display:none}body[da
   <div id="eventChoices" class="event-choices"></div>
 </section><section id="matchHub" class="account-card hidden" style="margin-bottom:22px"></section><nav class="workspace-tabs" aria-label="Workspace tabs"><button class="workspace-tab selected" id="tabTournament" aria-pressed="true">Tournament</button><button class="workspace-tab" data-admin-only id="tabHistory" aria-pressed="false">Past tournaments</button><button class="workspace-tab mobile-accounts" data-admin-only id="mobileAccounts" aria-pressed="false">Accounts</button><button class="workspace-tab admin-tools-tab" data-admin-only id="tabTools" aria-pressed="false">Admin tools</button></nav><section id="puzzleLaunch" class="puzzle-launch hidden" aria-label="Chess puzzle warm-up">
  <span class="puzzle-launch-icon" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="/puzzles/pieces.svg#wq"/></svg></span>
- <div><h2>Chess puzzles <small>Beta</small></h2><p>Five tactics to play while you wait.</p></div>
+ <div><h2>Chess puzzles <small>Beta</small></h2><p id="puzzleBlurb"></p></div>
  <button id="playPuzzles" class="btn" type="button">Play puzzles</button>
 </section><section id="toolsPanel" class="hidden" aria-labelledby="toolsHeading"><div class="tools-heading"><div class="eyebrow">Manage your event</div><h1 id="toolsHeading">Admin tools</h1><p class="subtle">Event displays, results, and workspace settings.</p></div>
 <section class="account-card appearance-setting" data-admin-only aria-labelledby="glassModeTitle">
@@ -121,8 +121,11 @@ body[data-load="loading"] .app,body[data-load="error"] .app{display:none}body[da
 </section>
 <section class="account-card appearance-setting puzzle-setting" data-admin-only aria-labelledby="puzzleSettingTitle">
  <div class="appearance-copy"><h2 id="puzzleSettingTitle"><label for="puzzleSetting">Chess puzzles (beta)</label></h2>
- <p id="puzzleSettingHelp" class="subtle">Let signed-in members play a five-puzzle warm-up while they wait.</p></div>
+ <p id="puzzleSettingHelp" class="subtle">120 puzzles across three levels. Customize a player’s set or reset it in Accounts.</p></div>
+ <div class="puzzle-settings-row">
  <label class="capacity-toggle glass-switch"><input id="puzzleSetting" type="checkbox" role="switch" aria-labelledby="puzzleSettingTitle" aria-describedby="puzzleSettingHelp" disabled><span class="switch-track" aria-hidden="true"></span><span id="puzzleSettingState" aria-hidden="true">Off</span></label>
+ <label class="set-size">Puzzles per set <select id="defaultPuzzles" disabled></select></label>
+ </div>
 </section>
 <div class="admin-tools-grid"><article class="account-card"><h2>Check-in QR</h2><p class="subtle">Display a scannable code so contestants can sign in and check in.</p><button class="btn" data-admin-only id="qrOpen">Open check-in QR</button></article><article class="account-card"><h2>Big-screen display</h2><p class="subtle">Show current matches, recent results, and upcoming games on a projector.</p><button class="btn" data-admin-only id="projectorOpen">Open big-screen display</button></article></div><details class="account-card elo-settings" data-admin-only>
   <summary><span>Elo settings</span><span id="kSummary" class="subtle"></span><span class="settings-chevron" aria-hidden="true"></span></summary>
@@ -150,6 +153,18 @@ body[data-load="loading"] .app,body[data-load="error"] .app{display:none}body[da
   <div class="modal-footer"><button type="button" class="btn" data-close="chessDialog">Cancel</button><button class="btn primary" type="submit">Save profile</button></div>
  </form>
 </dialog>
+<dialog id="playerPuzzles" aria-labelledby="playerPuzzleHeading">
+ <form id="playerPuzzleForm">
+  <div class="modal-head"><div><h2 id="playerPuzzleHeading">Chess puzzles</h2><p class="subtle" id="puzzlePlayer"></p></div><button class="iconbtn" type="button" data-close="playerPuzzles" aria-label="Close">✕</button></div>
+  <div class="modal-body">
+   <div class="field"><label for="playerPuzzleCount">Puzzles per set</label><select id="playerPuzzleCount"></select>
+    <p class="helper">Changing the size keeps this player’s progress.</p>
+   </div>
+   <p id="playerPuzzleError" class="error" role="alert"></p>
+  </div>
+  <div class="modal-footer"><button id="resetPuzzles" class="btn" type="button">Reset puzzles</button><button class="btn primary" type="submit">Save size</button></div>
+ </form>
+</dialog>
 <dialog id="eloDialog" aria-labelledby="eloHeading"><form id="eloForm"><div class="modal-head"><div><h2 id="eloHeading">Edit account Elo</h2><p class="subtle" id="eloAccountName"></p></div><button class="iconbtn" type="button" data-close="eloDialog" aria-label="Close">✕</button></div><div class="modal-body"><div class="field"><label for="eloValue">Elo rating</label><input id="eloValue" type="number" min="0" max="10000" step="1" required><p class="helper">New accounts start at 400. This adjustment is saved across tournaments.</p></div><p id="eloError" class="error" role="alert"></p></div><div class="modal-footer"><button class="btn" type="button" data-close="eloDialog">Cancel</button><button class="btn primary" type="submit">Save Elo</button></div></form></dialog><dialog id="moveDialog" aria-labelledby="moveHeading"><form id="moveForm">
 <div class="modal-head"><div><h2 id="moveHeading">Move player</h2><p class="subtle" id="moveRoute"></p></div><button type="button" class="iconbtn" data-close="moveDialog" aria-label="Close">✕</button></div>
 <div class="modal-body"><div class="field"><label for="movePlayer">Player</label><select required id="movePlayer"></select></div><p class="error" id="moveError" role="alert"></p></div>
@@ -159,7 +174,7 @@ body[data-load="loading"] .app,body[data-load="error"] .app{display:none}body[da
  <div id="puzzleReady" class="puzzle-notice" role="status" hidden>Your tournament has started. <button type="button" data-close="puzzleDialog">Return to tournament</button></div>
  <div class="puzzle-layout"><div class="puzzle-frame"><div class="puzzle-files" aria-hidden="true"></div><div class="puzzle-ranks" aria-hidden="true"></div><div class="puzzle-stage"><div id="puzzleBoard" role="group" aria-label="Chessboard"></div>
  <div id="puzzlePromotion" hidden><section role="group" aria-labelledby="promotionTitle"><strong id="promotionTitle">Promote pawn</strong><div id="promotionChoices"></div><button type="button" id="promotionCancel">Cancel move</button></section></div></div></div>
- <section class="puzzle-details"><div class="puzzle-count"><strong>Your set</strong><span id="puzzleScore">0 / 5 solved</span></div><nav id="puzzleSteps" aria-label="Choose a puzzle"></nav>
+ <section class="puzzle-details"><div class="puzzle-count"><strong>Your set</strong><span id="puzzleScore"></span></div><nav id="puzzleSteps" aria-label="Choose a puzzle"></nav>
  <div class="puzzle-brief"><span id="puzzleTurn"></span><h3 id="puzzleGoal">Loading puzzles…</h3><p id="puzzleTitle"></p></div>
  <div id="puzzleFeedback" role="status" aria-live="polite" aria-atomic="true"></div>
  <div id="puzzleLine" hidden><small>Moves played</small><ol></ol></div>
@@ -261,6 +276,7 @@ function demo(){let t=new Tournament(['Mina Boghdady','Alex Chen','Jordan Willia
 tournament=demo();
 let workspaceSettings = {
   puzzleBeta: false,
+  puzzleCount: 5,
   glassMode: document.documentElement.dataset.glass === 'on',
   regularK: 40, firstGameK: 100, revision: -1
 };
@@ -293,6 +309,8 @@ function renderWorkspaceSettings() {
   $('puzzleSetting').checked = Boolean(puzzlesOn);
   $('puzzleSettingState').textContent = puzzlesOn ? 'On' : 'Off';
   $('puzzleSetting').disabled = !available;
+  $('defaultPuzzles').disabled = !available;
+  $('defaultPuzzles').value = settingsWrite?.puzzleCount ?? workspaceSettings.puzzleCount ?? 5;
   renderPuzzleAccess();
   $('glassMode').checked = enabled;
   $('glassState').textContent = enabled ? 'On' : 'Off';
@@ -319,7 +337,7 @@ async function saveWorkspaceChange(change) {
     if (!response.ok) throw Error(data.error || 'Could not save settings.');
     acceptWorkspaceSettings(data.settings);
     if ('regularK' in change) editingFactors = false;
-    toast('puzzleBeta' in change ? (change.puzzleBeta ? 'Chess puzzles are open for signed-in members.' : 'Chess puzzles are turned off.') : 'glassMode' in change ? (change.glassMode ? 'Glass mode is on for everyone.' : 'Glass mode is off for everyone.') : 'Elo settings saved.');
+    toast('puzzleCount' in change ? 'Default puzzle set size saved.' : 'puzzleBeta' in change ? (change.puzzleBeta ? 'Chess puzzles are open for signed-in members.' : 'Chess puzzles are turned off.') : 'glassMode' in change ? (change.glassMode ? 'Glass mode is on for everyone.' : 'Glass mode is off for everyone.') : 'Elo settings saved.');
   } catch (error) {
     toast(error.message || 'Could not save settings. Try again.');
     await sync(true);
@@ -328,10 +346,17 @@ async function saveWorkspaceChange(change) {
     renderWorkspaceSettings();
   }
 }
-let waitingAtPuzzleOpen = false;
+let waitingAtPuzzleOpen = false, puzzleGame;
+const puzzleSize = () => currentAccount?.puzzleCount ?? workspaceSettings.puzzleCount ?? 5;
+const countOptions = Array.from({length:20},(_,i)=>'<option value="'+(i+1)+'">'+(i+1)+'</option>').join('');
+$('defaultPuzzles').innerHTML=countOptions;
+$('defaultPuzzles').onchange=e=>saveWorkspaceChange({puzzleCount:Number(e.target.value)});
 function renderPuzzleAccess() {
   const canPlay = Boolean(currentAccount?.id) && workspaceSettings.puzzleBeta;
   $('puzzleLaunch').classList.toggle('hidden', !canPlay || currentWorkspace!=='tournament');
+  const size=puzzleSize();
+  $('puzzleBlurb').textContent=size+(size===1?' puzzle':' puzzles')+' to play while you wait.';
+  if(canPlay) puzzleGame?.updatePuzzles(currentAccount.id,size,currentAccount.puzzleReset??0);
   if (!canPlay && $('puzzleDialog').open) $('puzzleDialog').close();
   $('puzzleReady').hidden = !(waitingAtPuzzleOpen && hasSharedTournament && checkinData?.status!=='open');
 }
@@ -342,8 +367,8 @@ $('playPuzzles').onclick = async () => {
   const button = $('playPuzzles');
   button.disabled = true;
   try {
-    const {openPuzzles} = await import('/puzzles/game.mjs');
-    await openPuzzles(accountId, () => workspaceSettings.puzzleBeta && currentAccount?.id === accountId);
+    puzzleGame = await import('/puzzles/game.mjs');
+    puzzleGame.openPuzzles(accountId, () => workspaceSettings.puzzleBeta && currentAccount?.id === accountId, puzzleSize(),currentAccount?.puzzleReset??0);
     waitingAtPuzzleOpen = !hasSharedTournament || checkinData?.status==='open';
     renderPuzzleAccess();
   } catch { toast('Chess puzzles could not load. Try again.'); }
@@ -523,7 +548,7 @@ $('chessForm').onsubmit=async e=>{
   }catch(error){$('chessError').textContent=error.message;}
 };
 function showWorkspace(next){if(next!=='tournament'&&!isAdmin)return;currentWorkspace=next;for(const [id,mode] of [['tournamentPanel','tournament'],['accountsPanel','accounts'],['historyPanel','history'],['toolsPanel','tools']])$(id).classList.toggle('hidden',next!==mode);for(const [id,mode] of [['tabTournament','tournament'],['tabHistory','history'],['tabTools','tools'],['mobileAccounts','accounts']]){$(id).classList.toggle('selected',next===mode);$(id).setAttribute('aria-pressed',next===mode);} $('navBracket').classList.toggle('active',next==='tournament');$('navAccounts').classList.toggle('active',next==='accounts');if(next==='accounts')loadAccounts();if(next==='history')loadHistory();renderMatchHub();renderDirectory();renderPuzzleAccess();}
-function accountTable(){if(!isAdmin)return;const id=currentAccount?.id,term=$('accountSearch').value.trim().toLowerCase(),filtered=accountRows.filter(a=>[a.username,a.email,a.chessUsername].some(value=>String(value||'').toLowerCase().includes(term)));$('accountCount').textContent=term?filtered.length+' of '+accountRows.length:accountRows.length+' total';$('accountList').innerHTML='<table class="account-table"><thead><tr><th>Username</th><th>Access</th><th>Elo</th><th>Status</th><th>Manage</th></tr></thead><tbody>'+filtered.map(a=>{const fixed=a.protected||a.id===id||(!currentAccount?.protected&&a.role==='admin'),disabled=fixed||accountBusy?' disabled':'',roleDisabled=fixed||accountBusy||!currentAccount?.protected?' disabled':'';return '<tr><td><strong>'+esc(a.username)+'</strong>'+(a.email?'<small>'+esc(a.email)+'</small>':'')+(a.chessUsername?'<div>'+chessLink(a.chessUsername)+'</div>':a.role==='admin'?'':'<small>Chess.com pending</small>')+(a.protected?'<small>Original admin</small>':a.id===id?'<small>Your account</small>':'')+'</td><td><select aria-label="Access for '+esc(a.username)+'" data-account-role="'+esc(a.id)+'"'+roleDisabled+'><option value="viewer"'+(a.role==='viewer'?' selected':'')+'>Contestant</option><option value="admin"'+(a.role==='admin'?' selected':'')+'>Admin</option></select></td><td><strong>'+a.elo+'</strong> <button class="btn" data-account-action="elo" data-id="'+esc(a.id)+'"'+(accountBusy||(a.role==='admin'&&!currentAccount?.protected)?' disabled':'')+'>Edit Elo</button></td><td><span class="account-status '+(a.disabled?'inactive':'')+'">'+(a.disabled?'Disabled':'Active')+'</span></td><td><div class="account-actions"><button class="btn" data-account-action="chess" data-id="'+esc(a.id)+'"'+(accountBusy||(a.role==='admin'&&!currentAccount?.protected)?' disabled':'')+'>Edit Chess.com</button><button class="btn" data-account-action="rename" data-id="'+esc(a.id)+'"'+disabled+'>Edit username</button><button class="btn" data-account-action="reset" data-id="'+esc(a.id)+'"'+disabled+'>Reset password</button><button class="btn" data-account-action="toggle" data-id="'+esc(a.id)+'"'+disabled+'>'+(a.disabled?'Enable':'Disable')+'</button><button class="btn danger" data-account-action="delete" data-id="'+esc(a.id)+'"'+disabled+'>Delete</button></div></td></tr>';}).join('')+'</tbody></table>';if(!filtered.length)$('accountList').innerHTML='<div class="history-empty" role="status">'+(term?'No accounts match your search.':'No accounts yet.')+'</div>';}
+function accountTable(){if(!isAdmin)return;const id=currentAccount?.id,term=$('accountSearch').value.trim().toLowerCase(),filtered=accountRows.filter(a=>[a.username,a.email,a.chessUsername].some(value=>String(value||'').toLowerCase().includes(term)));$('accountCount').textContent=term?filtered.length+' of '+accountRows.length:accountRows.length+' total';$('accountList').innerHTML='<table class="account-table"><thead><tr><th>Username</th><th>Access</th><th>Elo</th><th>Status</th><th>Manage</th></tr></thead><tbody>'+filtered.map(a=>{const fixed=a.protected||a.id===id||(!currentAccount?.protected&&a.role==='admin'),disabled=fixed||accountBusy?' disabled':'',roleDisabled=fixed||accountBusy||!currentAccount?.protected?' disabled':'';return '<tr><td><strong>'+esc(a.username)+'</strong>'+(a.email?'<small>'+esc(a.email)+'</small>':'')+(a.chessUsername?'<div>'+chessLink(a.chessUsername)+'</div>':a.role==='admin'?'':'<small>Chess.com pending</small>')+(a.protected?'<small>Original admin</small>':a.id===id?'<small>Your account</small>':'')+'</td><td><select aria-label="Access for '+esc(a.username)+'" data-account-role="'+esc(a.id)+'"'+roleDisabled+'><option value="viewer"'+(a.role==='viewer'?' selected':'')+'>Contestant</option><option value="admin"'+(a.role==='admin'?' selected':'')+'>Admin</option></select></td><td><strong>'+a.elo+'</strong> <button class="btn" data-account-action="elo" data-id="'+esc(a.id)+'"'+(accountBusy||(a.role==='admin'&&!currentAccount?.protected)?' disabled':'')+'>Edit Elo</button></td><td><span class="account-status '+(a.disabled?'inactive':'')+'">'+(a.disabled?'Disabled':'Active')+'</span></td><td><div class="account-actions"><button class="btn" data-account-action="puzzles" data-id="'+esc(a.id)+'"'+(accountBusy||(a.role==='admin'&&!currentAccount?.protected)?' disabled':'')+'>Puzzles'+(a.puzzleCount?' · '+a.puzzleCount:'')+'</button><button class="btn" data-account-action="chess"  data-id="'+esc(a.id)+'"'+(accountBusy||(a.role==='admin'&&!currentAccount?.protected)?' disabled':'')+'>Edit Chess.com</button><button class="btn" data-account-action="rename" data-id="'+esc(a.id)+'"'+disabled+'>Edit username</button><button class="btn" data-account-action="reset" data-id="'+esc(a.id)+'"'+disabled+'>Reset password</button><button class="btn" data-account-action="toggle" data-id="'+esc(a.id)+'"'+disabled+'>'+(a.disabled?'Enable':'Disable')+'</button><button class="btn danger" data-account-action="delete" data-id="'+esc(a.id)+'"'+disabled+'>Delete</button></div></td></tr>';}).join('')+'</tbody></table>';if(!filtered.length)$('accountList').innerHTML='<div class="history-empty" role="status">'+(term?'No accounts match your search.':'No accounts yet.')+'</div>';}
 async function loadAccounts(){if(!isAdmin||accountsLoading)return;accountsLoading=true;$('accountsStatus').textContent='Loading accounts…';try{let response=await fetch('/api/accounts',{cache:'no-store',signal:AbortSignal.timeout(12000)}),data=await response.json();if(!response.ok)throw Error(data.error||'Could not load accounts.');if(!isAdmin||currentWorkspace!=='accounts')return;accountRows=data.accounts;accountTable();$('accountsStatus').textContent='';}catch(error){$('accountsStatus').textContent=error.message;}finally{accountsLoading=false;}}
 async function changeAccount(method,data){if(!canEdit()||accountBusy)return false;accountBusy=true;$('createAccountBtn').disabled=true;$('resetAccountBtn').disabled=true;accountTable();try{let response=await fetch('/api/accounts',{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}),result=await response.json();if(!response.ok)throw Error(result.error||'Could not update the account.');await loadAccounts();return true;}finally{accountBusy=false;$('createAccountBtn').disabled=false;$('resetAccountBtn').disabled=false;accountTable();}}
 $('tabTools').onclick=()=>showWorkspace('tools');$('tabTournament').onclick=()=>showWorkspace('tournament');$('tabHistory').onclick=()=>showWorkspace('history');$('mobileAccounts').onclick=()=>showWorkspace('accounts');$('navAccounts').onclick=()=>showWorkspace('accounts');$('refreshAccounts').onclick=loadAccounts;$('accountSearch').oninput=accountTable;$('accountSearch').onsearch=accountTable;
@@ -536,7 +561,36 @@ function updateAccountChessField(){
 $('accountRole').onchange=updateAccountChessField;
 $('createAccountForm').onsubmit=async e=>{e.preventDefault();$('createAccountError').textContent='';if($('accountRole').value==='admin'&&!await askConfirm('Give admin access?','This account will be able to manage tournaments and contestant accounts. Only your original admin account can grant admin access.','Create admin account'))return;try{if(await changeAccount('POST',{username:$('accountUsername').value.trim(),chessUsername:$('accountChess').value.trim(),password:$('accountPassword').value,role:$('accountRole').value})){$('createAccountForm').reset();updateAccountChessField();toast('Account created.');}}catch(error){$('createAccountError').textContent=error.message;}};
 $('accountList').onchange=async e=>{let select=e.target.closest('[data-account-role]');if(!select)return;let row=accountRows.find(a=>a.id===select.dataset.accountRole);if(!row)return;if(!await askConfirm('Change account access?','Change '+row.username+' to '+select.value+'. Their existing sessions will be signed out.','Change access')){accountTable();return;}try{if(await changeAccount('PATCH',{id:row.id,role:select.value}))toast('Account access updated.');}catch(error){$('accountsStatus').textContent=error.message;accountTable();}};
-$('accountList').onclick=async e=>{let button=e.target.closest('[data-account-action]');if(!button||button.disabled)return;let row=accountRows.find(a=>a.id===button.dataset.id);if(!row)return;let action=button.dataset.accountAction;if(action==='chess'){
+let puzzleAccount;
+async function editPuzzleSet(reset){
+  const player=puzzleAccount;
+  const count=Number($('playerPuzzleCount').value)||null;
+  if(reset && !await askConfirm('Reset puzzles for '+player.username+'?',
+    'Replace this player’s current set with fresh puzzles and clear its progress. Their saved set size will stay the same.', 'Reset puzzles',true))return;
+  if(accountBusy)return;
+  $('playerPuzzleError').textContent='';
+  const form=$('playerPuzzleForm');
+  for(const field of form.elements)field.disabled=true;
+  try{
+    if(await changeAccount('PATCH',{id:player.id,...(reset?{resetPuzzles:true}:{puzzleCount:count})})){
+      $('playerPuzzles').close();
+      if(currentAccount?.id===player.id)await sync(true);
+      toast(reset?'New puzzles assigned to '+player.username+'.':'Puzzle set size saved for '+player.username+'.');
+    }
+  }catch(error){$('playerPuzzleError').textContent=error.message;}
+  finally{for(const field of form.elements)field.disabled=false;}
+}
+$('playerPuzzleForm').onsubmit=e=>{e.preventDefault();editPuzzleSet(false);};
+$('resetPuzzles').onclick=()=>editPuzzleSet(true);
+$('accountList').onclick=async e=>{let button=e.target.closest('[data-account-action]');if(!button||button.disabled)return;let row=accountRows.find(a=>a.id===button.dataset.id);if(!row)return;let action=button.dataset.accountAction;if(action==='puzzles'){
+  puzzleAccount=row;
+  $('puzzlePlayer').textContent=row.username;
+  $('playerPuzzleError').textContent='';
+  $('playerPuzzleCount').innerHTML='<option value="">Event default ('+(workspaceSettings.puzzleCount??5)+')</option>'+countOptions;
+  $('playerPuzzleCount').value=row.puzzleCount??'';
+  $('playerPuzzles').showModal();
+  return;
+}if(action==='chess'){
   chessAccountId=row.id;
   $('chessAccountName').textContent=row.username;
   $('editChess').value=row.chessUsername||'';

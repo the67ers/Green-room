@@ -1,5 +1,5 @@
 import {positions} from './positions.mjs';
-import {asMove,attempt,newDeck,pieceName,resume,solved,validDeck} from './play.mjs';
+import {asMove,attempt,configureDeck,nextSet,pieceName,resume,solved} from './play.mjs';
 const el=id=>document.getElementById(id);
 const symbols='/puzzles/pieces.svg#';
 const bank=new Map(positions.map(p=>[p.id,p]));
@@ -7,14 +7,14 @@ let key,deck,position,board,selected,last,retrying,promotion,focusSquare;
 let initialized=false;
 const memory=new Map();
 function persist(){memory.set(key,deck);try{localStorage.setItem(key,JSON.stringify(deck));}catch{}}
-function readDeck(){
+function readDeck(size,reset){
   let data=memory.get(key);
   try{const raw=localStorage.getItem(key);if(raw)data=JSON.parse(raw);}catch{}
-  return validDeck(data)?data:newDeck();
+  return configureDeck(data,size,reset);
 }
 function report(text,tone=''){const box=el('puzzleFeedback');box.textContent=text;box.dataset.tone=tone;}
 function done(id){return solved(bank.get(id),deck.paths[id]);}
-function group(){return deck.order.slice(deck.start,deck.start+5);}
+function group(){return deck.order.slice(0,deck.size);}
 function hasWon(){return done(position.id);}
 function coords(){
   const white=position.fen.split(' ')[1]==='w';
@@ -53,10 +53,10 @@ function renderBoard(restoreFocus=false){
 }
 function renderDetails(){
   const ids=group(),score=ids.filter(done).length;
-  el('puzzleScore').textContent=score+' / 5 solved';
+  el('puzzleScore').textContent=score+' / '+ids.length+' solved';
   const steps=ids.map((id,i)=>{
     const b=document.createElement('button');b.type='button';b.dataset.index=i;b.textContent=done(id)?'✓':i+1;
-    b.setAttribute('aria-label','Puzzle '+(i+1)+(done(id)?', solved':''));
+    b.setAttribute('aria-label','Puzzle '+(i+1)+', '+bank.get(id).difficulty+(done(id)?', solved':''));
     if(i===deck.index)b.setAttribute('aria-current','step');
     b.classList.toggle('done',done(id));return b;
   });
@@ -64,7 +64,7 @@ function renderDetails(){
   const won=hasWon(), side=position.fen.split(' ')[1]==='w'?'White':'Black';
   el('puzzleTurn').style.setProperty('--side-color',side==='White'?'#fff':'#202621');
   el('puzzleDialog').classList.toggle('puzzle-solved',won);
-  el('puzzleTurn').textContent=won?(score===5?'Set complete':'Puzzle solved'):side+' to move';
+  el('puzzleTurn').textContent=won?(score===ids.length?'Set complete':'Puzzle solved'):side+' to move';
   el('puzzleGoal').textContent=won?'Checkmate!':'Mate in '+(position.goal===1?'one':'two');
   const history=board.history({verbose:true});
   const line=el('puzzleLine');
@@ -77,10 +77,10 @@ function renderDetails(){
     item.setAttribute('aria-label',color+' played '+move.san);
     return item;
   }));
-  el('puzzleTitle').textContent=position.title;
+  el('puzzleTitle').textContent=position.difficulty+' · '+position.title;
   el('puzzleHint').hidden=hasWon()||retrying;
   el('puzzleNext').hidden=!hasWon()&&!retrying;
-  el('puzzleNext').textContent=retrying?'Try again':score===5?'Next five puzzles':'Next puzzle';
+  el('puzzleNext').textContent=retrying?'Try again':score===ids.length?'Next set':'Next puzzle';
   el('puzzlePromotion').hidden=!promotion;
   el('puzzleBoard').inert=Boolean(promotion);
   if(promotion){
@@ -159,8 +159,8 @@ function initialize(){
   el('puzzleNext').onclick=()=>{
     if(retrying){startPosition();el('puzzleBoard').querySelector('[tabindex="0"]').focus();return;}
     const ids=group();
-    if(ids.every(done)){if(deck.start===15)deck=newDeck();else{deck.start+=5;deck.index=0;}}
-    else{for(let i=1;i<=5;i++){const index=(deck.index+i)%5;if(!done(ids[index])){deck.index=index;break;}}}
+    if(ids.every(done))deck=nextSet(deck);
+    else{for(let i=1;i<=ids.length;i++){const index=(deck.index+i)%ids.length;if(!done(ids[index])){deck.index=index;break;}}}
     startPosition();el('puzzleBoard').querySelector('[tabindex="0"]').focus();
   };
   el('puzzleHint').onclick=()=>{
@@ -172,9 +172,19 @@ function initialize(){
   };
   initialized=true;
 }
-export function openPuzzles(account,enabled){
+export function updatePuzzles(account,size,reset){
+  if(!el('puzzleDialog').open)return;
+  if(key!=='greenroom-puzzles-v1:'+account){el('puzzleDialog').close();return;}
+  if(deck.reset===reset && deck.size===size)return;
+  const replaced=deck.reset!==reset;
+  deck=configureDeck(deck,size,reset);
+  startPosition();
+  if(replaced)report('You have a new set. '+promptMove(),'good');
+}
+
+export function openPuzzles(account,enabled,size=5,reset=0){
   if(!account || !enabled())return;
   if(!initialized)initialize();
-  key='greenroom-puzzles-v1:'+account;deck=readDeck();startPosition();
+  key='greenroom-puzzles-v1:'+account;deck=readDeck(size,reset);startPosition();
   if(!el('puzzleDialog').open)el('puzzleDialog').showModal();
 }
