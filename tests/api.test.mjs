@@ -11,9 +11,9 @@ try {
 const db=await mf.getD1Database('DB');
 for(const name of (await readdir('drizzle')).filter(n=>n.endsWith('.sql')).sort()){const schema=await readFile('drizzle/'+name,'utf8');await db.batch(schema.split('--> statement-breakpoint').map(sql=>db.prepare(sql.trim())));}
 const call=(path,method='GET',data,cookie='',extra={})=>mf.dispatchFetch(origin+path,{method,headers:{Origin:origin,...(data?{'Content-Type':'application/json'}:{}),...(cookie?{Cookie:cookie}:{}),...extra},...(data?{body:JSON.stringify(path==='/api/admin'&&method==='POST'?{username:'admin',...data}:data)}:{})});
-const signupData={username:'NewPlayer',email:'Player@Example.com',password:'signup-password',role:'admin'};
+const signupData={chessUsername:'Chess_NewPlayer',username:'NewPlayer',email:'Player@Example.com',password:'signup-password',role:'admin'};
 assert.equal((await call('/api/signup','POST',signupData,'',{Origin:'https://evil.example'})).status,403);
-for(const bad of [{username:'ab'},{email:'wrong'},{password:'short'}])assert.equal((await call('/api/signup','POST',{...signupData,...bad})).status,400);
+for(const bad of [{chessUsername:undefined},{chessUsername:'https://example.com'},{chessUsername:'   '},{username:'ab'},{email:'wrong'},{password:'short'}])assert.equal((await call('/api/signup','POST',{...signupData,...bad})).status,400);
 assert.equal((await call('/api/signup','POST',{...signupData,username:'AdMiN'})).status,409);
 const signupResponse=await call('/api/signup','POST',signupData);assert.equal(signupResponse.status,201);assert.match(signupResponse.headers.get('set-cookie'),/HttpOnly/);
 const signupCookie=signupResponse.headers.get('set-cookie').split(';')[0];
@@ -28,7 +28,7 @@ console.log('PASS: signup validation, reserved admin, normalized unique email/us
 let response=await call('/api/tournament');assert.equal(response.status,200);let initial=await response.json();assert.equal(initial.admin,false);
 assert.equal((await call('/api/tournament','PUT',{revision:initial.revision,tournament:{}})).status,401);
 assert.equal((await call('/api/admin','POST',{password:'wrong'})).status,401);
-response=await call('/api/admin','POST',{password});assert.equal(response.status,200);const cookieHeader=response.headers.get('set-cookie');assert.match(cookieHeader,/HttpOnly/);assert.match(cookieHeader,/SameSite=Strict/);assert.match(cookieHeader,/; Secure/);const cookie=cookieHeader.split(';')[0];assert.equal((await(await call('/api/admin','GET',null,cookie)).json()).admin,true);
+response=await call('/api/admin','POST',{password,chessUsername:'Host_Chess'});assert.equal(response.status,200);const cookieHeader=response.headers.get('set-cookie');assert.match(cookieHeader,/HttpOnly/);assert.match(cookieHeader,/SameSite=Strict/);assert.match(cookieHeader,/; Secure/);const cookie=cookieHeader.split(';')[0];assert.equal((await(await call('/api/admin','GET',null,cookie)).json()).admin,true);
 assert.equal((await call('/api/tournament','PUT',{revision:initial.revision,tournament:{}},cookie,{Origin:'https://example.com'})).status,403);
 assert.equal((await call('/api/tournament','PUT',{revision:initial.revision,tournament:{}},cookie)).status,400);
 for(const format of ['single','two','four','robin']){
@@ -58,19 +58,30 @@ console.log('PASS: automatic archive on replacement, preserved snapshot, no arch
 // Account management and authorization, isolated from the hosted database.
 assert.equal((await call('/api/accounts')).status,403);
 assert.equal((await call('/api/admin','POST',{username:'',password})).status,401);
-assert.equal((await call('/api/accounts','POST',{username:'reader',password:'reader-password',role:'viewer'},cookie,{Origin:'https://evil.example'})).status,403);
-assert.equal((await call('/api/accounts','POST',{username:'admin',password:'reader-password',role:'viewer'},cookie)).status,409);
-assert.equal((await call('/api/accounts','POST',{username:'reader',password:'short',role:'viewer'},cookie)).status,400);
-assert.equal((await call('/api/accounts','POST',{username:'Reader',password:'reader-password',role:'viewer'},cookie)).status,201);
-assert.equal((await call('/api/accounts','POST',{username:'READER',password:'reader-password',role:'admin'},cookie)).status,409);
+assert.equal((await call('/api/accounts','POST',{chessUsername:'Chess_reader',username:'reader',password:'reader-password',role:'viewer'},cookie,{Origin:'https://evil.example'})).status,403);
+assert.equal((await call('/api/accounts','POST',{chessUsername:'Chess_admin',username:'admin',password:'reader-password',role:'viewer'},cookie)).status,409);
+assert.equal((await call('/api/accounts','POST',{chessUsername:'Chess_reader',username:'reader',password:'short',role:'viewer'},cookie)).status,400);
+assert.equal((await call('/api/accounts','POST',{chessUsername:'Chess_Reader',username:'Reader',password:'reader-password',role:'viewer'},cookie)).status,201);
+assert.equal((await call('/api/accounts','POST',{chessUsername:'Chess_READER',username:'READER',password:'reader-password',role:'admin'},cookie)).status,409);
 let list=await(await call('/api/accounts','GET',null,cookie)).json(),reader=list.accounts.find(a=>a.username==='Reader');assert(reader);assert(!JSON.stringify(list).includes('password_hash'));assert(!JSON.stringify(list).includes('reader-password'));
 let stored=await db.prepare('SELECT password_hash,salt FROM accounts WHERE id = ?').bind(reader.id).first();assert.equal(stored.password_hash.length,64);assert.notEqual(stored.password_hash,'reader-password');assert.equal(stored.salt.length,64);
 async function login(username,password){let response=await call('/api/admin','POST',{username,password});assert.equal(response.status,200);return response.headers.get('set-cookie').split(';')[0];}
+assert.equal(reader.chessUsername,'Chess_Reader');
+await db.prepare('DELETE FROM chess_profiles WHERE account_id=?').bind(reader.id).run();
+const legacyLogin={username:'reader',password:'reader-password'};
+const incomplete=await call('/api/admin','POST',legacyLogin);
+assert.equal(incomplete.status,422);
+assert.equal((await incomplete.json()).needsChessUsername,true);
+assert.equal(incomplete.headers.get('set-cookie'),null);
+assert.equal((await call('/api/admin','POST',{...legacyLogin,chessUsername:'../invalid'})).status,422);
+assert.equal((await call('/api/admin','POST',{...legacyLogin,chessUsername:'LegacyChess'})).status,200);
+assert.equal((await call('/api/admin','POST',{...legacyLogin,chessUsername:'Overwrite'})).status,200);
+assert.equal((await db.prepare('SELECT username FROM chess_profiles WHERE account_id=?').bind(reader.id).first()).username,'LegacyChess');
 let readerCookie=await login('reader','reader-password');let readerState=await(await call('/api/tournament','GET',null,readerCookie)).json();assert.equal(readerState.admin,false);assert.equal(readerState.user.username,'Reader');
 assert.equal((await call('/api/tournament','PUT',{revision:initial.revision,tournament:initial.tournament},readerCookie)).status,401);
 assert.equal((await call('/api/accounts','GET',null,readerCookie)).status,403);
 assert.equal((await call('/api/history','GET',null,readerCookie)).status,403);
-assert.equal((await call('/api/accounts','POST',{username:'intruder',password:'reader-password',role:'admin'},readerCookie)).status,403);
+assert.equal((await call('/api/accounts','POST',{chessUsername:'Chess_intruder',username:'intruder',password:'reader-password',role:'admin'},readerCookie)).status,403);
 assert.equal((await call('/api/accounts','PATCH',{id:'system-admin',disabled:true},cookie)).status,403);
 assert.equal((await call('/api/accounts','DELETE',{id:'system-admin'},cookie)).status,403);
 assert.equal((await call('/api/accounts','PATCH',{id:reader.id,disabled:true},cookie)).status,200);
@@ -87,13 +98,13 @@ assert.equal((await(await call('/api/admin','GET',null,readerCookie)).json()).us
 readerCookie=await login('reader','replacement-password');assert.equal((await(await call('/api/admin','GET',null,readerCookie)).json()).admin,true);
 assert.equal((await call('/api/accounts','GET',null,readerCookie)).status,200);
 assert.equal((await call('/api/accounts','PATCH',{id:reader.id,role:'viewer'},readerCookie)).status,400);
-assert.equal((await call('/api/accounts','POST',{username:'helper',password:'helper-password',role:'viewer'},readerCookie)).status,201);
-assert.equal((await call('/api/accounts','POST',{username:'UnauthorizedAdmin',password:'another-password',role:'admin'},readerCookie)).status,403);
+assert.equal((await call('/api/accounts','POST',{chessUsername:'Chess_helper',username:'helper',password:'helper-password',role:'viewer'},readerCookie)).status,201);
+assert.equal((await call('/api/accounts','POST',{chessUsername:'Chess_UnauthorizedAdmin',username:'UnauthorizedAdmin',password:'another-password',role:'admin'},readerCookie)).status,403);
 list=await(await call('/api/accounts','GET',null,cookie)).json();const helper=list.accounts.find(a=>a.username==='helper');
 assert.equal((await call('/api/accounts','PATCH',{id:helper.id,role:'admin'},readerCookie)).status,403);
-assert.equal((await call('/api/accounts','POST',{username:'PeerAdmin',password:'another-password',role:'admin'},cookie)).status,201);
+assert.equal((await call('/api/accounts','POST',{chessUsername:'Chess_PeerAdmin',username:'PeerAdmin',password:'another-password',role:'admin'},cookie)).status,201);
 list=await(await call('/api/accounts','GET',null,cookie)).json();const peer=list.accounts.find(a=>a.username==='PeerAdmin');
-for(const change of [{password:'hijack-password'},{disabled:true},{role:'viewer'}])assert.equal((await call('/api/accounts','PATCH',{id:peer.id,...change},readerCookie)).status,403);
+for(const change of [{chessUsername:'badChange'},{password:'hijack-password'},{disabled:true},{role:'viewer'}])assert.equal((await call('/api/accounts','PATCH',{id:peer.id,...change},readerCookie)).status,403);
 assert.equal((await call('/api/accounts','DELETE',{id:peer.id},readerCookie)).status,403);
 assert.equal((await call('/api/accounts','PATCH',{id:reader.id,username:'ReAdEr'},cookie)).status,200);
 list=await(await call('/api/accounts','GET',null,cookie)).json();assert.equal(list.accounts.find(a=>a.id===reader.id).username,'ReAdEr');
@@ -113,6 +124,15 @@ let reportState=await(await call('/api/tournament','GET',null,cookie)).json();
 const reportingTournament=new Tournament(['admin','helper'],'Reporting',false,'single');
 assert.equal((await call('/api/tournament','PUT',{revision:reportState.revision,tournament:reportingTournament.data(),archiveCurrent:true},cookie)).status,200);
 reportState=await(await call('/api/tournament','GET',null,memberCookie)).json();assert.equal(reportState.playerId,2);
+assert.equal(reportState.opponentProfile.username,'Host_Chess');
+assert.equal((await call('/api/accounts','PATCH',{id:helper.id,chessUsername:'New_Handle'},memberCookie)).status,403);
+assert.equal((await call('/api/accounts','PATCH',{id:helper.id,chessUsername:'New_Handle'},cookie)).status,200);
+assert.equal((await (await call('/api/tournament','GET',null,cookie)).json()).opponentProfile.username,'New_Handle');
+for(const viewer of ['',signupCookie]){
+ const view=await (await call('/api/tournament','GET',null,viewer)).json();
+ assert.ok(!view.opponentProfile);
+ assert.ok(!JSON.stringify(view).includes('New_Handle'));
+}
 const reportBody={revision:reportState.revision,matchKey:'0-0',choice:2};
 assert.equal((await call('/api/tournament','POST',{...reportBody,action:'submit'})).status,401);
 assert.equal((await call('/api/tournament','POST',{...reportBody,action:'submit'},memberCookie)).status,200);
@@ -121,10 +141,10 @@ assert.equal((await call('/api/tournament','POST',{...reportBody,action:'dispute
 assert.equal((await call('/api/tournament','POST',{...reportBody,action:'confirm'},cookie)).status,409);
 assert.equal((await call('/api/tournament','POST',{...reportBody,action:'resolve'},memberCookie)).status,403);
 assert.equal((await call('/api/tournament','POST',{...reportBody,action:'resolve'},cookie)).status,200);
-reportState=await(await call('/api/tournament','GET',null,memberCookie)).json();assert.equal(reportState.tournament.results['0-0'],2);
+reportState=await(await call('/api/tournament','GET',null,memberCookie)).json();assert.equal(reportState.tournament.results['0-0'],2);assert.equal(reportState.opponentProfile,null);
 assert.equal((await call('/api/tournament','POST',{...reportBody,action:'confirm'},cookie)).status,409);
 console.log('PASS: participant reporting, opponent-only confirmation, disputes, admin resolution and stale report rejection.');
-assert.equal((await call('/api/accounts','POST',{username:'Other',password:'other-password',role:'viewer'},cookie)).status,201);
+assert.equal((await call('/api/accounts','POST',{chessUsername:'Chess_Other',username:'Other',password:'other-password',role:'viewer'},cookie)).status,201);
 const otherCookie=await login('Other','other-password'),peerCookie=await login('PeerAdmin','another-password');
 const parallel=new Tournament(['admin','helper','PeerAdmin','Other'],'Parallel reports',false,'single');
 assert.equal((await call('/api/tournament','PUT',{revision:reportState.revision,tournament:parallel.data(),archiveCurrent:true},cookie)).status,200);

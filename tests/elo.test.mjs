@@ -20,9 +20,9 @@ const mf=new Miniflare({modules:true,script:bundle.outputFiles[0].text,compatibi
 try{
  const db=await mf.getD1Database('DB');for(const name of (await readdir('drizzle')).filter(n=>n.endsWith('.sql')).sort()){const schema=await readFile('drizzle/'+name,'utf8');await db.batch(schema.split('--> statement-breakpoint').map(sql=>db.prepare(sql.trim())));}
  const call=(path,method='GET',data,cookie='')=>mf.dispatchFetch('https://elo.test'+path,{method,headers:{Origin:'https://elo.test',...(data?{'content-type':'application/json'}:{}),Cookie:cookie},...(data?{body:JSON.stringify(data)}:{})});
- const login=async username=>{const r=await call('/api/admin','POST',{username,password:username==='admin'?'local-test-password':'player-password'});assert.equal(r.status,200);return r.headers.get('set-cookie').split(';')[0];};
+ const login=async username=>{const r=await call('/api/admin','POST',{username,chessUsername:username,password:username==='admin'?'local-test-password':'player-password'});assert.equal(r.status,200);return r.headers.get('set-cookie').split(';')[0];};
  const root=await login('admin');
- for(const username of ['Alpha','Beta'])assert.equal((await call('/api/accounts','POST',{username,password:'player-password',role:'viewer'},root)).status,201);
+ for(const username of ['Alpha','Beta'])assert.equal((await call('/api/accounts','POST',{username,chessUsername:username,password:'player-password',role:'viewer'},root)).status,201);
  const alpha=await login('alpha'),beta=await login('beta');
  const list=async()=>(await(await call('/api/accounts','GET',null,root)).json()).accounts;
  const state=async(cookie=root)=>await(await call('/api/tournament','GET',null,cookie)).json();
@@ -53,7 +53,7 @@ try{
  assert.equal((await call('/api/tournament','DELETE',{revision:s.revision,checkinId:null},root)).status,200);
  assert.equal((await list()).find(u=>u.id===a.id).elo,886);
  // Changing an early-round result reverses ratings for the cleared later round.
- for(const username of ['Gamma','Delta'])assert.equal((await call('/api/accounts','POST',{username,password:'player-password',role:'viewer'},root)).status,201);
+ for(const username of ['Gamma','Delta'])assert.equal((await call('/api/accounts','POST',{username,chessUsername:username,password:'player-password',role:'viewer'},root)).status,201);
  for(const u of await list())if(!u.protected)await set(u.id,400);
  s=await state();t=new Tournament(['Alpha','Beta','Gamma','Delta'],'Four rated',false,'elo');
  assert.equal((await call('/api/tournament','PUT',{revision:s.revision,tournament:t.data(),archiveCurrent:true},root)).status,200);
@@ -97,7 +97,7 @@ try{
  assert.deepEqual((await state('')).settings,{puzzleBeta:false,glassMode:true,regularK:64,firstGameK:120,revision:2});
  assert.equal((await state(alpha)).settings.glassMode,true);
  for (const username of ['FirstWhite','FirstBlack']) {
-   assert.equal((await call('/api/accounts','POST',{username,password:'player-password',role:'viewer'},root)).status,201);
+   assert.equal((await call('/api/accounts','POST',{username,chessUsername:username,password:'player-password',role:'viewer'},root)).status,201);
  }
  async function saveRatedGame(start, choice) {
    let live = await state();

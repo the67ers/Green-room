@@ -1,3 +1,4 @@
+import { addProfile, chessUsername, chessUsernameError } from '../../../lib/chess-profile';
 import {database,derivePassword,hash,json,randomHex,readJson,sameOrigin,sessionCookie} from '../../../lib/tournament-service';
 export const dynamic='force-dynamic';
 export async function POST(request:Request){
@@ -12,9 +13,12 @@ export async function POST(request:Request){
  if(username==='admin')return json({error:'That username is reserved.'},409);
  if(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json({error:'Enter a valid email address.'},400);
  if(typeof body.password!=='string'||body.password.length<8||body.password.length>200)return json({error:'Use a password with 8–200 characters.'},400);
+ const chess = chessUsername(body.chessUsername);
+ if (!chess) return json({error:chessUsernameError},400);
  const id=crypto.randomUUID(),salt=randomHex(),passwordHash=await derivePassword(body.password,salt),token=randomHex();
  const result=await db.batch([
   db.prepare("INSERT INTO accounts (id,username,display_username,email,role,disabled,password_hash,salt,created_at) VALUES (?,?,?,?,'viewer',0,?,?,?) ON CONFLICT DO NOTHING RETURNING id").bind(id,username,display,email,passwordHash,salt,now),
+  addProfile(id,chess),
   db.prepare('INSERT INTO admin_sessions (token_hash,expires_at,account_id) SELECT ?,?,id FROM accounts WHERE id=?').bind(await hash(token),now+28800000,id),
  ]);
  if(!result[0].results.length)return json({error:'That username or email is already in use. Try signing in instead.'},409);

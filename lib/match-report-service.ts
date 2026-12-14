@@ -1,12 +1,34 @@
+import { profileFor } from './chess-profile';
 import {requestSlot,reportPattern,reportPrefix,type Slot} from './tournament-slots';
 import {Tournament} from './tournament.js';
 import {commitElo} from './elo-service';
 import {currentUser,database,json,readJson,sameOrigin,AppUser} from './tournament-service';
 export function playerFor(t:any,user:AppUser|null){if(!user)return null;const matches=t.players.filter((p:any)=>p.accountId?p.accountId===user.id:p.name.toLowerCase()===user.username.toLowerCase());return matches.length===1?matches[0]:null;}
+async function accountForPlayer(player: {accountId?:string; name:string}) {
+  if (player.accountId) return player.accountId;
+  const username=player.name.toLowerCase();
+  if (username==='admin') return 'system-admin';
+  const account=await database().prepare('SELECT id FROM accounts WHERE username=? AND disabled=0')
+    .bind(username).first<{id:string}>();
+  return account?.id;
+}
+
+async function nextOpponent(t:any, playerId:number, accountId:string) {
+  const match=Tournament.restore(t).rounds().flat().find((m:any)=>
+    m.ready && !m.complete && (m.a?.id===playerId || m.b?.id===playerId));
+  if (!match) return null;
+  const other=match.a.id===playerId ? match.b : match.a;
+  const opponentId=await accountForPlayer(other);
+  if (!opponentId || opponentId===accountId) return null;
+  const username=await profileFor(opponentId);
+  return username ? {matchKey:match.key, playerId:other.id, username} : null;
+}
+
 export async function reportState(slot:Slot,t:any,revision:number,user:AppUser|null){
  const me=playerFor(t,user);if(!user)return {playerId:null,reports:[]};
  const rows=await database().prepare('SELECT id,match_key,reporter,opponent,choice,status FROM match_reports WHERE revision=? AND id GLOB ? ORDER BY created_at DESC').bind(revision,reportPattern(slot)).all();
- return {playerId:me?.id||null,reports:rows.results.filter((r:any)=>user.role==='admin'||r.reporter===user.id||r.opponent===user.id)};
+ const opponentProfile=me ? await nextOpponent(t,me.id,user.id) : null;
+ return {playerId:me?.id||null,opponentProfile,reports:rows.results.filter((r:any)=>user.role==='admin'||r.reporter===user.id||r.opponent===user.id)};
 }
 export async function reportAction(request:Request){
  if(!sameOrigin(request))return json({error:'Invalid origin.'},403);
@@ -22,8 +44,7 @@ export async function reportAction(request:Request){
   if(!member)return json({error:'Only players in this match can report it.'},403);
   if(![m.a.id,m.b.id,...(['swiss','robin','elo'].includes(t.format)?[0]:[])].includes(b.choice))return json({error:'Choose a valid result.'},400);
   const other=me.id===m.a.id?m.b:m.a;
-  let opponent=other.accountId;
-  if(!opponent){const account=await db.prepare('SELECT id FROM accounts WHERE username=? AND disabled=0').bind(other.name.toLowerCase()).first<{id:string}>();opponent=account?.id;if(other.name.toLowerCase()==='admin')opponent='system-admin';}
+  const opponent=await accountForPlayer(other);
   if(!opponent||opponent===user.id)return json({error:'Your opponent needs a linked account. Ask an admin to record this result.'},409);
   const inserted=await db.prepare(`INSERT INTO match_reports (id,revision,match_key,reporter,opponent,choice,status,created_at) SELECT ?,?,?,?,?,?,'pending',? WHERE EXISTS(SELECT 1 FROM tournaments WHERE id='${slot}' AND revision=?) ON CONFLICT(id) DO NOTHING RETURNING id`).bind(id,row.revision,m.key,user.id,opponent,b.choice,Date.now(),row.revision).first();
   return inserted?json({success:true}):json({error:'A report already exists or the tournament changed. Refresh to review it.'},409);

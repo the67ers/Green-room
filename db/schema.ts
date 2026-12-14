@@ -61,3 +61,8 @@ export const checkinEntries = sqliteTable('checkin_entries', {
   accountId: text('account_id').notNull(), name: text('name').notNull(),
   checkedAt: integer('checked_at').notNull(),
 });
+
+export const chessProfiles = sqliteTable('chess_profiles', {
+  accountId: text('account_id').primaryKey(),
+  username: text('username').notNull(),
+});
