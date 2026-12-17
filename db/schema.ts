@@ -92,3 +92,10 @@ export const pollVotes = sqliteTable('poll_votes', {
   choice: integer('choice').notNull(),
   votedAt: integer('voted_at').notNull(),
 }, table => [uniqueIndex('poll_votes_one_per_account').on(table.pollId, table.accountId)]);
+
+// Separate revisioned rows prevent a stale admin from overwriting another admin's controls.
+export const liveEventControls = sqliteTable('live_event_controls', {
+  kind: text('kind').primaryKey(),
+  payload: text('payload'),
+  revision: integer('revision').notNull().default(0),
+});
