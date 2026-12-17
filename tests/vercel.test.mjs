@@ -25,6 +25,12 @@ assert.equal((await proxyBackend(new Request('https://greenroom.example/api/sign
 assert.equal((await proxyBackend(new Request('https://greenroom.example/api/settings',{method:'PATCH',headers:{origin:'https://greenroom.example','content-type':'application/json',cookie:session},body:'{"glassMode":true}'}),'settings')).status,200);
 assert.equal(captured.url,'https://backend.example/api/settings');
 assert.equal(captured.method,'PATCH');
+assert.equal((await proxyBackend(new Request('https://greenroom.example/api/polls',{headers:{cookie:session}}),'polls')).status,200);
+assert.equal(captured.url,'https://backend.example/api/polls');
+assert.equal(captured.headers.get('cookie'),session);
+assert.equal((await proxyBackend(new Request('https://greenroom.example/api/polls',{method:'POST',headers:{origin:'https://greenroom.example','content-type':'application/json',cookie:session},body:'{"action":"vote"}'}),'polls')).status,200);
+assert.equal(captured.method,'POST');
+assert.equal((await proxyBackend(new Request('https://greenroom.example/api/polls',{method:'POST',headers:{origin:'https://other.example'}}),'polls')).status,403);
 delete process.env.GREENROOM_BACKEND_TOKEN;
 assert.equal((await proxyBackend(new Request(url),'admin')).status,503);
 console.log('PASS: Vercel proxy methods, CSRF, session filtering, server-only credentials, and missing configuration.');

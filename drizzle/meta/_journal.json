@@ -85,6 +85,13 @@
       "when": 1797276791880,
       "tag": "0011_puzzle_preferences",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1797471999745,
+      "tag": "0012_live_polls",
+      "breakpoints": true
     }
   ]
 }

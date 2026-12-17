@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, uniqueIndex } from 'drizzle-orm/sqlite-core';
 export const workspaceSettings = sqliteTable('workspace_settings', {
   id: integer('id').primaryKey(),
   puzzleCount: integer('puzzle_count').notNull().default(5),
@@ -73,3 +73,22 @@ export const chessProfiles = sqliteTable('chess_profiles', {
   accountId: text('account_id').primaryKey(),
   username: text('username').notNull(),
 });
+
+// Polls are workspace-wide. A nullable unique slot permits at most one open poll.
+export const polls = sqliteTable('polls', {
+  id: text('id').primaryKey(),
+  question: text('question').notNull(),
+  options: text('options').notNull(),
+  createdAt: integer('created_at').notNull(),
+  endsAt: integer('ends_at'),
+  closedAt: integer('closed_at'),
+  activeSlot: integer('active_slot').unique(),
+});
+
+export const pollVotes = sqliteTable('poll_votes', {
+  id: text('id').primaryKey(),
+  pollId: text('poll_id').notNull().references(() => polls.id),
+  accountId: text('account_id').notNull(),
+  choice: integer('choice').notNull(),
+  votedAt: integer('voted_at').notNull(),
+}, table => [uniqueIndex('poll_votes_one_per_account').on(table.pollId, table.accountId)]);

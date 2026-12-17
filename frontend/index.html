@@ -130,6 +130,43 @@ body[data-load="loading"] .app,body[data-load="error"] .app{display:none}body[da
 .chess-link:hover{opacity:.8}
 .account-table .chess-link{font-size:12px;margin-top:6px}
 .opponent-profile{font-size:14px;margin:0 0 14px;overflow-wrap:anywhere}
+
+/* Workspace-wide live polls */
+.poll-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#pollAdminCard{margin-bottom:24px}
+#pollAdminCard h2{margin:0}
+.poll-admin-summary{display:grid;gap:12px;margin-top:18px}
+.poll-admin-summary h3{font-size:16px;overflow-wrap:anywhere}
+.poll-result-row{display:grid;gap:6px}
+.poll-result-label{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px}
+.poll-result-label span:first-child{overflow-wrap:anywhere}
+.poll-result-count{color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.poll-result-track{height:7px;background:var(--soft);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.poll-result-fill{height:100%;background:#577f63;border-radius:10px;transition:width .24s ease}
+[data-theme="dark"] .poll-result-fill{background:#77ab8a}
+.poll-admin-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.poll-meta{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+#pollCreateDialog .modal-body{display:grid;gap:16px}
+#pollCreateDialog .field{margin:0}
+#pollOptionFields{display:grid;gap:10px}
+.poll-option-row{display:flex;align-items:center;gap:8px}
+.poll-option-row input{flex:1;min-width:0}
+.poll-option-row .iconbtn{flex:none}
+#pollAddOption{justify-self:start}
+.poll-popup{position:fixed;bottom:24px;right:24px;width:min(388px,calc(100vw - 32px));max-height:calc(100dvh - 100px);overflow:auto;z-index:65;box-shadow:0 12px 40px #071b123b;display:grid;gap:14px;padding:20px;animation:poll-arrive .2s ease-out}
+@keyframes poll-arrive{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+.poll-popup h2{font-size:20px;line-height:1.3;margin:0;overflow-wrap:anywhere}
+.poll-popup-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.poll-popup-label{font-size:13px;font-weight:700;color:var(--muted)}
+.poll-popup-header .iconbtn{flex:none}
+.poll-popup-actions{display:grid;gap:9px}
+.poll-popup-actions .btn{width:100%;text-align:left;justify-content:flex-start;white-space:normal;overflow-wrap:anywhere;min-height:44px;font-size:14px;padding:12px}
+.poll-popup .helper{margin:0;font-size:12px}
+.poll-popup .error:empty,#pollCreateError:empty{display:none}
+#pollReopen{position:fixed;bottom:24px;right:24px;z-index:65;box-shadow:0 7px 25px #071b123b}
+@media(max-width:600px){.poll-popup{bottom:16px;right:16px;max-height:68dvh}#pollReopen{bottom:16px;right:16px}}
+@media(prefers-reduced-motion:reduce){.poll-popup{animation:none}.poll-result-fill{transition:none}}
+@media print{#pollPopup,#pollReopen{display:none!important}}
 </style></head>
 <body data-role="viewer" data-load="loading">
 <button class="btn theme-toggle" id="themeToggle" type="button" aria-pressed="false">☾ <span>Dark mode</span></button>
@@ -144,6 +181,15 @@ body[data-load="loading"] .app,body[data-load="error"] .app{display:none}body[da
  <div><h2>Chess puzzles</h2><p id="puzzleBlurb"></p></div>
  <button id="playPuzzles" class="btn" type="button">Play puzzles</button>
 </section><section id="toolsPanel" class="hidden" aria-labelledby="toolsHeading"><div class="tools-heading"><div class="eyebrow">Manage your event</div><h1 id="toolsHeading">Admin tools</h1><p class="subtle">Event displays, results, and workspace settings.</p></div>
+<section class="account-card" id="pollAdminCard" aria-labelledby="pollAdminHeading">
+ <div class="poll-head"><div><h2 id="pollAdminHeading">Polls</h2><p class="subtle" style="margin-top:5px">Ask signed-in contestants a question across both tournaments.</p></div><button class="btn primary" id="openPollCreate" type="button" disabled>Create poll</button></div>
+ <p id="pollAdminStatus" class="helper" role="status">Loading polls…</p>
+ <div class="poll-admin-summary hidden" id="pollAdminSummary">
+  <div><p class="poll-meta" id="pollAdminTime"></p><h3 id="pollAdminQuestion"></h3></div>
+  <div id="pollAdminResults" class="poll-admin-summary" style="margin-top:0"></div>
+  <div class="poll-admin-foot"><strong id="pollAdminTotal" class="poll-meta"></strong><button class="btn" type="button" id="pollClose">End poll</button></div>
+ </div>
+</section>
 <section class="account-card appearance-setting" data-admin-only aria-labelledby="glassModeTitle">
   <div class="appearance-copy">
     <h2 id="glassModeTitle"><label for="glassMode">Glass mode</label></h2>
@@ -173,6 +219,8 @@ body[data-load="loading"] .app,body[data-load="error"] .app{display:none}body[da
     <button class="btn primary" id="saveK" type="submit" disabled>Save Elo settings</button>
   </form>
 </details>
+
+
 <section class="account-card" aria-labelledby="disputesHeading"><h2 id="disputesHeading">Disputed results</h2><div id="disputesList"></div></section></section><div id="tournamentPanel"><section id="emptyTournament" class="empty-tournament hidden" aria-live="polite"><span id="emptyTournamentIcon"></span><h1>No tournament at this moment</h1></section><section id="checkinPanel" class="checkin-panel hidden" aria-labelledby="checkinHeading"><div class="eyebrow">Tournament entry</div><div class="checkin-head"><div><h2 id="checkinHeading">Check in</h2><p id="checkinDescription" class="subtle"></p></div><strong class="checkin-clock" id="checkinClock" role="timer"></strong></div><div class="checkin-actions"><button class="btn primary" id="joinCheckin">Check in</button><span id="checkinCount" class="status-tag"></span><label class="capacity-toggle" data-admin-only><input id="showCheckinCapacity" type="checkbox" role="switch" aria-label="Show the 100-player check-in limit"><span class="switch-track" aria-hidden="true"></span><span>Show / 100</span></label><button class="btn primary" data-admin-only id="startCheckin">Start tournament now</button><button class="btn" data-admin-only id="cancelCheckin">Cancel check-in</button></div><p id="checkinError" class="error" role="alert"></p><div id="checkinNames" class="checkin-names"></div></section><div class="breadcrumb">Workspace &nbsp; / &nbsp; <span>Tournament overview</span></div><div class="page-head"><div><div class="eyebrow">Let the games begin</div><h1 id="pageTitle">Tournament overview</h1><p class="subtle">Your players. Their moment. One road to the final.</p></div><div class="header-actions" id="headerTournamentActions"><button class="btn" data-admin-only id="undoBtn" title="Undo the last winner selection"></button><div class="menu-wrap"><button class="btn" data-admin-only id="exportBtn" aria-expanded="false"></button><div class="dropdown hidden" id="exportMenu"><button id="exportData">Save tournament backup (.json)</button><button id="importData">Open tournament backup</button><button id="restoreLocal" data-admin-only>Restore previous browser tournament</button><hr><button id="printBtn">Print bracket</button></div></div><button class="btn danger tournament-cancel" data-admin-only id="cancelTournament" aria-label="End tournament"><span aria-hidden="true">×</span> End tournament</button></div></div>
 <section class="hero"><div><div class="eyebrow">The stage is set</div><h2>Every match.<br>One champion.</h2><p>Add your lineup. Follow the journey. Crown a winner.</p></div><div class="hero-art"><div class="hero-trophy" id="heroTrophy"></div><div class="hero-stat"><strong id="heroPlayerCount">—</strong><small>players in this bracket</small></div></div></section>
 <div class="format-strip"><div><strong id="formatTitle"></strong><p id="formatSummary"></p></div><button class="btn" data-admin-only id="changeFormat">Change format</button></div>
@@ -255,6 +303,28 @@ body[data-load="loading"] .app,body[data-load="error"] .app{display:none}body[da
 <dialog id="resetAccountDialog" aria-labelledby="resetAccountHeading"><form id="resetAccountForm"><div class="modal-head"><div><h2 id="resetAccountHeading">Edit password</h2><p class="subtle" id="resetAccountName"></p></div><button type="button" class="iconbtn" data-close="resetAccountDialog" aria-label="Close password editor">✕</button></div><div class="modal-body"><div class="field"><label for="resetAccountPassword">New password</label><div class="password-input-row"><input type="password" id="resetAccountPassword" autocomplete="new-password" minlength="8" maxlength="200" required><button class="btn" id="showAccountPassword" type="button" aria-controls="resetAccountPassword" aria-pressed="false">Show</button></div></div><p class="helper">Current passwords are securely stored and cannot be displayed. Saving a new password signs the account out on every device.</p><p class="error" id="resetAccountError" role="alert"></p></div><div class="modal-footer"><button class="btn" type="button" data-close="resetAccountDialog">Cancel</button><button class="btn primary" id="resetAccountBtn" type="submit">Save password</button></div></form></dialog>
 <input type="file" id="fileInput" accept=".json,application/json" class="hidden"><div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 <dialog id="qrDialog"><div class="modal-head"><h2>Join Greenroom</h2><button class="iconbtn" data-close="qrDialog" aria-label="Close">✕</button></div><div class="modal-body" style="text-align:center"><div id="entryQR" style="max-width:280px;margin:auto"></div><p>Scan, sign in, then check in.</p><p class="helper" id="entryURL"></p><p class="helper">Check-in is available only while an admin has opened entry.</p></div></dialog><section id="projectorPanel" hidden></section>
+
+<dialog id="pollCreateDialog" aria-labelledby="pollCreateHeading">
+ <form id="pollCreateForm">
+  <div class="modal-head"><div><h2 id="pollCreateHeading">Create a poll</h2><p class="subtle">All signed-in contestants can vote once.</p></div><button class="iconbtn" type="button" data-close="pollCreateDialog" aria-label="Close poll editor">✕</button></div>
+  <div class="modal-body">
+   <div class="field"><label for="pollQuestion">Question</label><input id="pollQuestion" maxlength="200" placeholder="What should we do next?" required></div>
+   <div id="pollOptionFields"></div>
+   <button class="btn" type="button" id="pollAddOption">+ Add answer</button>
+   <div class="field"><label for="pollDuration">Voting time</label><select id="pollDuration"><option value="30">30 seconds</option><option value="60" selected>1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option><option value="">Until I end the poll</option></select></div>
+   <p class="error" id="pollCreateError" role="alert"></p>
+  </div>
+  <div class="modal-footer"><button class="btn" type="button" data-close="pollCreateDialog">Cancel</button><button class="btn primary" id="pollLaunch" type="submit">Launch poll</button></div>
+ </form>
+</dialog>
+<aside id="pollPopup" class="account-card poll-popup hidden" aria-labelledby="pollVoteQuestion">
+ <div class="poll-popup-header"><span class="poll-popup-label">Live poll <span id="pollVoteTime" class="poll-meta"></span></span><button class="iconbtn" type="button" id="pollMinimize" aria-label="Minimize poll">−</button></div>
+ <h2 id="pollVoteQuestion"></h2>
+ <div class="poll-popup-actions" id="pollVoteChoices"></div>
+ <p class="helper">Choose one answer to submit your vote.</p>
+ <p id="pollVoteError" class="error" role="alert"></p>
+</aside>
+<button class="btn primary hidden" type="button" id="pollReopen">Answer live poll</button>
 <script id="engine">
 'use strict';
 class Tournament {
@@ -335,7 +405,7 @@ function canEdit(){if(isAdmin&&connected&&!busy)return true;toast(busy?'Please w
 function renderRoles(){showProfileSetup();updateAccountChessField();$('signupOpen').classList.toggle('hidden',!!currentAccount);document.body.dataset.role=isAdmin?'admin':'viewer';$('adminToggle').textContent=currentAccount?'Sign out':'Sign in';$('roleChip').textContent=currentAccount?.protected?'Admin':currentAccount?currentAccount.username+' · '+(isAdmin?'Admin':'Contestant · '+(currentAccount.elo??400)+' Elo'):'Viewer';if(!isAdmin&&currentWorkspace!=='tournament'){
  for(const dialog of ['createAccountDialog','editAccountDialog','resetAccountDialog','editEmailDialog','editUsernameDialog','eloDialog','chessDialog','playerPuzzles'])if($(dialog).open)$(dialog).close();
  showWorkspace('tournament');
-}$('accountRole').querySelector('option[value=admin]').hidden=!currentAccount?.protected;if(!currentAccount?.protected)$('accountRole').value='viewer';$('adminToggle').disabled=busy;$('resultHint').textContent=isAdmin?'Click a player to record a result':'View live results';document.querySelectorAll('[data-admin-only]').forEach(el=>{el.classList.toggle('hidden',!isAdmin);el.disabled=!isAdmin||busy||!connected;});$('restoreLocal').classList.toggle('hidden',!isAdmin||!legacyData);if(checkinData?.status==='open'){for(const id of ['editSetup','changeFormat'])$(id).disabled=true;}renderCheckin();$('undoBtn').disabled=!isAdmin||busy||!connected||!history.length;document.querySelectorAll('.player[data-player],.draw-btn').forEach(el=>{if(!isAdmin||busy||!connected)el.disabled=true;});renderWorkspaceSettings();renderTournamentAvailability();renderMatchHub();renderDirectory();$('qrOpen').disabled=checkinData?.status!=='open';$('saveStatus').innerHTML='<i class="dot"></i> '+(busy?'Saving…':!connected?'Reconnecting…':hasSharedTournament?'Live · Saved for everyone':'No live tournament');}
+}$('accountRole').querySelector('option[value=admin]').hidden=!currentAccount?.protected;if(!currentAccount?.protected)$('accountRole').value='viewer';$('adminToggle').disabled=busy;$('resultHint').textContent=isAdmin?'Click a player to record a result':'View live results';document.querySelectorAll('[data-admin-only]').forEach(el=>{el.classList.toggle('hidden',!isAdmin);el.disabled=!isAdmin||busy||!connected;});$('restoreLocal').classList.toggle('hidden',!isAdmin||!legacyData);if(checkinData?.status==='open'){for(const id of ['editSetup','changeFormat'])$(id).disabled=true;}renderCheckin();$('undoBtn').disabled=!isAdmin||busy||!connected||!history.length;document.querySelectorAll('.player[data-player],.draw-btn').forEach(el=>{if(!isAdmin||busy||!connected)el.disabled=true;});renderWorkspaceSettings();renderTournamentAvailability();renderMatchHub();renderDirectory();updatePollIdentity();$('qrOpen').disabled=checkinData?.status!=='open';$('saveStatus').innerHTML='<i class="dot"></i> '+(busy?'Saving…':!connected?'Reconnecting…':hasSharedTournament?'Live · Saved for everyone':'No live tournament');}
 async function sync(force=false){if(busy&&!force)return;const ticket=++syncRequest;try{let response=await fetch(slotPath('/api/tournament'),{cache:'no-store',signal:AbortSignal.timeout(12000)});if(!response.ok)throw Error('Could not load tournament.');let data=await response.json();if(ticket!==syncRequest||(busy&&!force))return;slots=data.slots||[];const other=slots.find(s=>s.title&&s.id!==selectedSlot);
 const selected=slots.find(s=>s.id===selectedSlot);
 if(other && !pageParams.has('slot') && !document.querySelector('dialog[open]') && !projector &&
@@ -770,6 +840,148 @@ async function handleReportClick(e){const b=e.target.closest('[data-report]');if
 $('matchHub').onclick=handleReportClick;$('disputesList').onclick=handleReportClick;
 
 $('retryLoad').onclick=()=>{document.body.dataset.load='loading';$('loadingScreen').setAttribute('aria-busy','true');$('loadingMessage').textContent='Loading your tournament…';$('retryLoad').classList.add('hidden');sync(true);};
+
+let pollIdentity='', pollData=null, pollOffset=0, pollGeneration=0, pollReading=false, pollBusy=false, pollLoaded=false, pollReadError='', pollCollapsed=null, pollRenderedKey='', pollAdminKey='';
+function pollIsOpen() {
+  return Boolean(pollData?.open && (pollData.endsAt===null || pollData.endsAt>Date.now()+pollOffset));
+}
+function pollTime() {
+  if(!pollIsOpen())return 'Closed';
+  if(pollData.endsAt===null)return 'Until closed';
+  const seconds=Math.max(0,Math.ceil((pollData.endsAt-Date.now()-pollOffset)/1000));
+  return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' left';
+}
+function updatePollIdentity(){
+  const identity=currentAccount?.id?currentAccount.id+':'+(isAdmin?'admin':'contestant'):'';
+  if(identity!==pollIdentity){
+    pollIdentity=identity;pollGeneration++;pollReading=false;pollBusy=false;
+    pollLoaded=false;pollData=null;pollReadError='';pollCollapsed=null;pollRenderedKey='';pollAdminKey='';
+    $('pollVoteError').textContent='';
+    if($('pollCreateDialog').open)$('pollCreateDialog').close();
+    if(identity)refreshPoll();
+  }
+  renderPollUI();
+}
+function acceptPollState(data){
+  if(pollData?.id!==data.poll?.id){pollCollapsed=null;pollRenderedKey='';$('pollVoteError').textContent='';}
+  pollData=data.poll||null;pollOffset=data.serverNow-Date.now();pollLoaded=true;pollReadError='';
+}
+function renderPollUI(){
+  const open=pollIsOpen(),admin=Boolean(pollIdentity&&isAdmin);
+  $('openPollCreate').disabled=!admin||!pollLoaded||open||pollBusy||Boolean(pollReadError);
+  $('pollAdminStatus').textContent=pollReadError||(!pollLoaded?'Loading polls…':pollData?'':'No poll has been launched.');
+  $('pollAdminStatus').classList.toggle('hidden',!$('pollAdminStatus').textContent);
+  const resultsVisible=admin&&pollData&&Array.isArray(pollData.counts);
+  $('pollAdminSummary').classList.toggle('hidden',!resultsVisible);
+  if(resultsVisible){
+    $('pollAdminQuestion').textContent=pollData.question;
+    $('pollAdminTime').textContent=open?'Live · '+pollTime():'Poll ended';
+    const total=pollData.total;
+    $('pollAdminTotal').textContent=total+(total===1?' vote':' votes');
+    const signature=JSON.stringify([pollData.id,pollData.counts]);
+    if(signature!==pollAdminKey){
+      pollAdminKey=signature;
+      $('pollAdminResults').innerHTML=pollData.options.map((option,i)=>{
+        const count=pollData.counts[i]||0, percent=total?Math.round(count/total*100):0;
+        return '<div class="poll-result-row"><div class="poll-result-label"><span>'+esc(option)+'</span><span class="poll-result-count">'+count+' · '+percent+'%</span></div><div class="poll-result-track" aria-hidden="true"><div class="poll-result-fill" style="width:'+percent+'%"></div></div></div>';
+      }).join('');
+    }
+    $('pollClose').classList.toggle('hidden',!open);
+    $('pollClose').disabled=pollBusy||!open;
+  }
+  const canVote=Boolean(pollIdentity&&!isAdmin&&!projector&&open&&pollData.choice===null);
+  const show=canVote&&pollCollapsed!==pollData.id;
+  $('pollPopup').classList.toggle('hidden',!show);
+  $('pollReopen').classList.toggle('hidden',!canVote||show);
+  if(show){
+    $('pollVoteTime').textContent='· '+pollTime();
+    if(pollRenderedKey!==pollData.id){
+      pollRenderedKey=pollData.id;
+      $('pollVoteQuestion').textContent=pollData.question;
+      $('pollVoteChoices').innerHTML=pollData.options.map((option,i)=>'<button class="btn" type="button" data-poll-choice="'+i+'">'+esc(option)+'</button>').join('');
+    }
+    $('pollVoteChoices').querySelectorAll('button').forEach(button=>button.disabled=pollBusy);
+  }
+  $('pollLaunch').disabled=pollBusy||!admin||open;
+}
+async function refreshPoll(){
+  if(!pollIdentity||pollReading||pollBusy||document.hidden)return;
+  const generation=pollGeneration;pollReading=true;
+  try{
+    const response=await fetch('/api/polls',{cache:'no-store',signal:AbortSignal.timeout(10000)});
+    if(!response.ok)throw Error('Could not load polls. Reconnecting…');
+    const data=await response.json();
+    if(generation===pollGeneration)acceptPollState(data);
+  }catch(error){if(generation===pollGeneration)pollReadError=error.message;}
+  finally{if(generation===pollGeneration){pollReading=false;renderPollUI();}}
+}
+async function sendPollAction(body){
+  if(pollBusy||!pollIdentity)return false;
+  const generation=++pollGeneration;pollReading=false;pollBusy=true;renderPollUI();
+  try{
+    const response=await fetch('/api/polls',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)});
+    const data=await response.json();
+    if(generation!==pollGeneration)return false;
+    if(!response.ok)throw Error(data.error||'Could not update the poll.');
+    acceptPollState(data);
+    return true;
+  }catch(error){
+    if(generation===pollGeneration){
+      if(body.action==='create')$('pollCreateError').textContent=error.message;
+      else if(body.action==='vote')$('pollVoteError').textContent=error.message;
+      else toast(error.message);
+    }
+    return false;
+  }finally{
+    if(generation===pollGeneration){pollBusy=false;renderPollUI();refreshPoll();}
+  }
+}
+function pollOptions(){
+  return [...$('pollOptionFields').querySelectorAll('input')].map(input=>input.value);
+}
+function renderPollOptions(values){
+  $('pollOptionFields').innerHTML=values.map((value,i)=>'<div class="field"><label for="pollOption'+i+'">Answer '+(i+1)+'</label><div class="poll-option-row"><input id="pollOption'+i+'" maxlength="100" required value="'+esc(value)+'" placeholder="Answer '+(i+1)+'">'+(i>=2?'<button class="iconbtn" type="button" data-remove-answer="'+i+'" aria-label="Remove answer '+(i+1)+'">✕</button>':'')+'</div></div>').join('');
+  $('pollAddOption').disabled=values.length>=6;
+}
+$('openPollCreate').onclick=()=>{
+  if(!isAdmin||pollIsOpen()||pollBusy)return;
+  $('pollCreateForm').reset();renderPollOptions(['Yes','No']);$('pollCreateError').textContent='';$('pollCreateDialog').showModal();
+};
+$('pollOptionFields').onclick=e=>{
+  const button=e.target.closest('[data-remove-answer]');if(!button)return;
+  const values=pollOptions();values.splice(Number(button.dataset.removeAnswer),1);renderPollOptions(values);
+};
+$('pollAddOption').onclick=()=>{
+  const values=pollOptions();if(values.length>=6)return;
+  values.push('');renderPollOptions(values);$('pollOption'+(values.length-1)).focus();
+};
+$('pollCreateForm').onsubmit=async e=>{
+  e.preventDefault();
+  const question=$('pollQuestion').value.trim(),options=pollOptions().map(option=>option.trim());
+  if(!question||options.some(option=>!option)||new Set(options.map(option=>option.toLowerCase())).size!==options.length){$('pollCreateError').textContent='Enter a question and different, non-empty answers.';return;}
+  $('pollCreateError').textContent='';
+  const duration=$('pollDuration').value;
+  if(await sendPollAction({action:'create',question,options,durationSeconds:duration===''?null:Number(duration)})){
+    $('pollCreateDialog').close();toast('Poll launched.');
+  }
+};
+$('pollClose').onclick=async()=>{
+  if(!isAdmin||!pollIsOpen()||pollBusy)return;
+  const id=pollData.id;
+  if(await sendPollAction({action:'close',pollId:id}))toast('Poll ended.');
+};
+$('pollMinimize').onclick=()=>{if(pollData){pollCollapsed=pollData.id;renderPollUI();}};
+$('pollReopen').onclick=()=>{pollCollapsed=null;renderPollUI();$('pollVoteChoices').querySelector('button')?.focus();};
+$('pollVoteChoices').onclick=async e=>{
+  const button=e.target.closest('[data-poll-choice]');
+  if(!button||!pollIsOpen()||pollBusy||!pollData||isAdmin)return;
+  $('pollVoteError').textContent='';
+  if(await sendPollAction({action:'vote',pollId:pollData.id,choice:Number(button.dataset.pollChoice)}))toast('Vote recorded. Thank you!');
+};
+setInterval(()=>{if(!document.hidden)refreshPoll();},4000);
+setInterval(()=>{if(pollIdentity&&!document.hidden)renderPollUI();},1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPoll();});
+
 render();sync(true);setInterval(()=>{if(!document.hidden)sync();},5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync();});
 </script>
 </body>
