@@ -91,6 +91,9 @@ body[data-load="loading"] .app,body[data-load="error"] .app{display:none}body[da
 #signupDialog .field:has(#signupChess) svg{width:21px;height:21px}
 #signupDialog .field:has(#signupChess) input{background:var(--white);color:var(--ink)}
 @media(max-height:750px){#signupDialog .modal-body{gap:10px}#signupDialog .modal-head{padding-block:15px}#signupDialog .eyebrow{display:none}}
+#defaultPuzzleForm{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+#defaultPuzzleForm input{width:72px;padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:var(--white);color:var(--ink);font:inherit}
+#defaultPuzzleRange{font-size:11px}
 #accountsPanel .account-layout{grid-template-columns:minmax(0,1fr)}
 .account-header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #accountsPanel .account-directory{padding:clamp(14px,2vw,23px)}
@@ -157,7 +160,7 @@ body[data-load="loading"] .app,body[data-load="error"] .app{display:none}body[da
  <p id="puzzleSettingHelp" class="subtle">120 puzzles across three levels. Customize a player’s set or reset it in Accounts.</p></div>
  <div class="puzzle-settings-row">
  <label class="capacity-toggle glass-switch"><input id="puzzleSetting" type="checkbox" role="switch" aria-labelledby="puzzleSettingTitle" aria-describedby="puzzleSettingHelp" disabled><span class="switch-track" aria-hidden="true"></span><span id="puzzleSettingState" aria-hidden="true">Off</span></label>
- <label class="set-size">Puzzles per set <select id="defaultPuzzles" disabled></select></label>
+ <form id="defaultPuzzleForm" class="set-size" aria-label="Default puzzle set size"><label for="defaultPuzzles">Puzzles per set</label><input type="number" id="defaultPuzzles" min="1" max="20" step="1" inputmode="numeric" required disabled aria-describedby="defaultPuzzleRange"><button class="btn" id="savePuzzleCount" type="submit" disabled>Save</button><span class="subtle" id="defaultPuzzleRange">1–20</span></form>
  </div>
 </section>
 <div class="admin-tools-grid"><article class="account-card"><h2>Check-in QR</h2><p class="subtle">Display a scannable code so contestants can sign in and check in.</p><button class="btn" data-admin-only id="qrOpen">Open check-in QR</button></article><article class="account-card"><h2>Big-screen display</h2><p class="subtle">Show current matches, recent results, and upcoming games on a projector.</p><button class="btn" data-admin-only id="projectorOpen">Open big-screen display</button></article></div><details class="account-card elo-settings" data-admin-only>
@@ -201,8 +204,8 @@ body[data-load="loading"] .app,body[data-load="error"] .app{display:none}body[da
  <form id="playerPuzzleForm">
   <div class="modal-head"><div><h2 id="playerPuzzleHeading">Chess puzzles</h2><p class="subtle" id="puzzlePlayer"></p></div><button class="iconbtn" type="button" data-close="playerPuzzles" aria-label="Close">✕</button></div>
   <div class="modal-body">
-   <div class="field"><label for="playerPuzzleCount">Puzzles per set</label><select id="playerPuzzleCount"></select>
-    <p class="helper">Changing the size keeps this player’s progress.</p>
+   <div class="field"><label for="playerPuzzleCount">Puzzles per set</label><input id="playerPuzzleCount" type="number" min="1" max="20" step="1" inputmode="numeric" aria-describedby="playerPuzzleHelp">
+    <p class="helper" id="playerPuzzleHelp">Enter 1–20, or leave blank to use the event default. Changing the size keeps this player’s progress.</p>
    </div>
    <p id="playerPuzzleError" class="error" role="alert"></p>
   </div>
@@ -325,7 +328,7 @@ let workspaceSettings = {
   regularK: 40, firstGameK: 100, revision: -1
 };
 let settingsWrite = null;
-let editingFactors = false;
+let editingFactors = false, editingPuzzleCount = false;
 let legacyData=null;try{const saved=localStorage.getItem(KEY);if(saved)legacyData=Tournament.restore(JSON.parse(saved)).data();}catch{}
 function toast(s){$('toast').textContent=s;$('toast').classList.remove('hidden');clearTimeout(timer);timer=setTimeout(()=>$('toast').classList.add('hidden'),4200);}
 function canEdit(){if(isAdmin&&connected&&!busy)return true;toast(busy?'Please wait for the current change to save.':isAdmin?'Reconnecting. Wait before making changes.':'Sign in to make changes.');return false;}
@@ -357,7 +360,9 @@ function renderWorkspaceSettings() {
   $('puzzleSettingState').textContent = puzzlesOn ? 'On' : 'Off';
   $('puzzleSetting').disabled = !available;
   $('defaultPuzzles').disabled = !available;
-  $('defaultPuzzles').value = settingsWrite?.puzzleCount ?? workspaceSettings.puzzleCount ?? 5;
+  if (!isAdmin) editingPuzzleCount = false;
+  if (!editingPuzzleCount) $('defaultPuzzles').value = settingsWrite?.puzzleCount ?? workspaceSettings.puzzleCount ?? 5;
+  $('savePuzzleCount').disabled = !available || !editingPuzzleCount;
   renderPuzzleAccess();
   $('glassMode').checked = enabled;
   $('glassState').textContent = enabled ? 'On' : 'Off';
@@ -384,6 +389,7 @@ async function saveWorkspaceChange(change) {
     if (!response.ok) throw Error(data.error || 'Could not save settings.');
     acceptWorkspaceSettings(data.settings);
     if ('regularK' in change) editingFactors = false;
+    if ('puzzleCount' in change) editingPuzzleCount = false;
     toast('puzzleCount' in change ? 'Default puzzle set size saved.' : 'puzzleBeta' in change ? (change.puzzleBeta ? 'Chess puzzles are open for signed-in members.' : 'Chess puzzles are turned off.') : 'glassMode' in change ? (change.glassMode ? 'Glass mode is on for everyone.' : 'Glass mode is off for everyone.') : 'Elo settings saved.');
   } catch (error) {
     toast(error.message || 'Could not save settings. Try again.');
@@ -395,9 +401,15 @@ async function saveWorkspaceChange(change) {
 }
 let waitingAtPuzzleOpen = false, puzzleGame;
 const puzzleSize = () => currentAccount?.puzzleCount ?? workspaceSettings.puzzleCount ?? 5;
-const countOptions = Array.from({length:20},(_,i)=>'<option value="'+(i+1)+'">'+(i+1)+'</option>').join('');
-$('defaultPuzzles').innerHTML=countOptions;
-$('defaultPuzzles').onchange=e=>saveWorkspaceChange({puzzleCount:Number(e.target.value)});
+$('defaultPuzzles').oninput=()=>{
+  editingPuzzleCount=true;
+  renderWorkspaceSettings();
+};
+$('defaultPuzzleForm').onsubmit=e=>{
+  e.preventDefault();
+  const field=$('defaultPuzzles');
+  if(field.reportValidity())saveWorkspaceChange({puzzleCount:field.valueAsNumber});
+};
 function renderPuzzleAccess() {
   const canPlay = Boolean(currentAccount?.id) && workspaceSettings.puzzleBeta;
   $('puzzleLaunch').classList.toggle('hidden', !canPlay || currentWorkspace!=='tournament');
@@ -655,7 +667,9 @@ $('editAccountOptions').onchange=async e=>{let select=e.target.closest('[data-ac
 let puzzleAccount;
 async function editPuzzleSet(reset){
   const player=puzzleAccount;
-  const count=Number($('playerPuzzleCount').value)||null;
+  const input=$('playerPuzzleCount');
+  if(!reset&&!input.reportValidity())return;
+  const count=input.value===''?null:input.valueAsNumber;
   if(reset && !await askConfirm('Reset puzzles for '+player.username+'?',
     'Replace this player’s current set with fresh puzzles and clear its progress. Their saved set size will stay the same.', 'Reset puzzles',true))return;
   if(accountBusy)return;
@@ -677,7 +691,7 @@ $('editAccountOptions').onclick=async e=>{let button=e.target.closest('[data-acc
   puzzleAccount=row;
   $('puzzlePlayer').textContent=row.username;
   $('playerPuzzleError').textContent='';
-  $('playerPuzzleCount').innerHTML='<option value="">Event default ('+(workspaceSettings.puzzleCount??5)+')</option>'+countOptions;
+  $('playerPuzzleCount').placeholder='Event default ('+(workspaceSettings.puzzleCount??5)+')';
   $('playerPuzzleCount').value=row.puzzleCount??'';
   $('playerPuzzles').showModal();
   return;
