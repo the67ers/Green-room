@@ -65,10 +65,12 @@ async function mutate(request:Request,method:string){
     if(!['viewer','admin'].includes(body.role)||!passwordValid(body.password))return json({error:'Choose a role and a password with 8–200 characters.'},400);
     if(body.role==='admin'&&!user.protected)return json({error:'Only the original admin can give admin access.'},403);
     const chess = chessUsername(body.chessUsername);
-    if (!chess && (body.role!=='admin' || body.chessUsername)) return json({error:chessUsernameError},400);
+    if (!chess && body.chessUsername) return json({error:chessUsernameError},400);
+    const email=typeof body.email==='string'?body.email.trim().toLowerCase():'';
+    if(email && (email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))return json({error:'Enter a valid email address.'},400);
     const id=crypto.randomUUID(),salt=randomHex(),passwordHash=await derivePassword(body.password,salt);
-    const [result]=await db.batch([db.prepare('INSERT INTO accounts (id,username,display_username,role,disabled,password_hash,salt,created_at) VALUES (?,?,?,?,0,?,?,?) ON CONFLICT(username) DO NOTHING RETURNING id').bind(id,username,displayUsername,body.role,passwordHash,salt,Date.now()),...(chess ? [addProfile(id,chess)] : [])]);
-    return result.results.length?json({success:true},201):json({error:'That username is already in use.'},409);
+    const [result]=await db.batch([db.prepare('INSERT INTO accounts (id,username,display_username,email,role,disabled,password_hash,salt,created_at) VALUES (?,?,?,?,?,0,?,?,?) ON CONFLICT DO NOTHING RETURNING id').bind(id,username,displayUsername,email||null,body.role,passwordHash,salt,Date.now()),...(chess ? [addProfile(id,chess)] : [])]);
+    return result.results.length?json({success:true},201):json({error:'That username or email is already in use.'},409);
   }
   if(typeof body.id!=='string')return json({error:'Choose an account.'},400);
   if(body.id==='system-admin')return json({error:'The original admin account is protected.'},403);
@@ -87,6 +89,13 @@ async function mutate(request:Request,method:string){
     const duplicate=await db.prepare('SELECT id FROM accounts WHERE username = ? AND id <> ?').bind(normalized,body.id).first();
     if(duplicate)return json({error:'That username is already in use.'},409);
     changes.push('username = ?','display_username = ?');values.push(normalized,display);
+  }
+  if(body.email!==undefined){
+    const email=typeof body.email==='string'?body.email.trim().toLowerCase():'';
+    if(!email||email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json({error:'Enter a valid email address.'},400);
+    const duplicate=await db.prepare('SELECT id FROM accounts WHERE email = ? AND id <> ?').bind(email,body.id).first();
+    if(duplicate)return json({error:'That email is already in use.'},409);
+    changes.push('email = ?');values.push(email);
   }
   if(body.role!==undefined){if(!['admin','viewer'].includes(body.role))return json({error:'Choose a valid role.'},400);changes.push('role = ?');values.push(body.role);}
   if(body.disabled!==undefined){if(typeof body.disabled!=='boolean')return json({error:'Choose a valid account status.'},400);changes.push('disabled = ?');values.push(body.disabled?1:0);}
